@@ -1,4 +1,4 @@
-const VER=33;
+const VER=34;
 (async()=>{try{const j=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();
  if(j.v!==VER&&sessionStorage.zv!==String(j.v)){sessionStorage.zv=String(j.v);
   const rs=await navigator.serviceWorker?.getRegistrations?.()||[];await Promise.all(rs.map(r=>r.unregister()));
@@ -97,6 +97,11 @@ function sync(){const n=(files[curUp]||[]).length;const b=$('.up[data-for='+curU
   const x=$('#ushN');if(x)x.textContent=n?n+' ملف جاهز':'لسه مفيش ملفات';}
 function bindUp(){ensureSheet();$$('.up').forEach(b=>b.onclick=()=>{curUp=b.dataset.for;sync();const d=$('#upSheet');d.hidden=false;requestAnimationFrame(()=>d.classList.add('on'));});}
 function boxify(){$$('.sb').forEach(sb=>{const ta=sb.querySelector('textarea');if(!ta||ta.parentNode.classList.contains('box'))return;const up=sb.querySelector('.up'),pg=sb.querySelector('.pg');const box=document.createElement('div');box.className='box';const bar=document.createElement('div');bar.className='bar';ta.before(box);box.appendChild(ta);box.appendChild(bar);if(up)bar.appendChild(up);const pw=document.createElement('div');pw.className='pgw';pw.innerHTML='<i>الصفحات (اختياري)</i>';if(pg){pg.placeholder='10-25';pw.appendChild(pg);}bar.appendChild(pw);});}
+// ---------- device cache (private, on this phone only)
+function fpr(x){x=String(x||'');let h=2166136261>>>0;const st=Math.max(1,Math.floor(x.length/4000));for(let i=0;i<x.length;i+=st){h^=x.charCodeAt(i);h=Math.imul(h,16777619)>>>0;}return h.toString(36)+'-'+x.length;}
+function ckey(tag,prompt,fl){return tag+':'+fpr(prompt)+':'+(fl||[]).map(f=>fpr(f.text!==undefined?f.text:f.data)).join('.');}
+function cget(k,js){try{const o=JSON.parse(localStorage.zc||'{}');const e=o[k];if(!e)return null;e.t=Date.now();localStorage.zc=JSON.stringify(o);return js?JSON.parse(e.v):e.v;}catch(e){return null;}}
+function cset(k,v,js){try{const s_=js?JSON.stringify(v):v;if(!s_||s_.length>200000)return;const o=JSON.parse(localStorage.zc||'{}');o[k]={v:s_,t:Date.now()};const ks=Object.keys(o).sort((a,b)=>o[b].t-o[a].t);ks.slice(14).forEach(x=>delete o[x]);localStorage.zc=JSON.stringify(o);}catch(e){}}
 // ---------- AI
 function parts(prompt,fl){const p=[];fl.forEach(f=>p.push(f.text!==undefined?{text:'[محتوى ملف]\n'+f.text}:{inline_data:{mime_type:f.mime,data:f.data}}));p.push({text:prompt});return p;}
 const setStage=t=>{t=CLN(t);const e=$('#busyTxt');if(e&&!$('#busy').hidden)e.textContent=t;};
@@ -118,7 +123,7 @@ async function trimPdf(ps){
     out.push(p);}
   return out;}
 async function ask(system,ps,json,onChunk){
-  const c=cfg();
+  const c=cfg();const lite=!!window.ZLITE;
   if(API&&localStorage.zp!=='1'){profPrompt();throw new Error('سجّل بياناتك الأول (الاسم والفرقة والإيميل) وبعدين كمل.');}
   if(!via()){$('#key').value='';$('#model').value=c.model;$('#dlg').showModal();throw new Error('ضيف مفتاح الخدمة الأول: الصقه في الخانة اللي فتحتلك واضغط حفظ، وبعدين جرب تاني.');}
   setStage('بجهز الملفات...');ps=await trimPdf(ps);
@@ -127,7 +132,7 @@ async function ask(system,ps,json,onChunk){
   let ctl,tm,idle=false;const arm=ms=>{clearTimeout(tm);tm=setTimeout(()=>{idle=true;ctl.abort();},ms);};
   setStage('جاري التجهيز...');
   const stream=!!onChunk;let r,j={};
-  const list=[c.model,...MODELS.filter(x=>x!==c.model)];
+  const list=lite?[MODELS[2],MODELS[0],MODELS[1]]:[c.model,...MODELS.filter(x=>x!==c.model)];
   try{
     outer:for(const m of list){
       for(const think of [true,false]){
@@ -297,8 +302,8 @@ function bindOut(){$('#bCopy').onclick=async()=>{try{await navigator.clipboard.w
 function showOut(title,text,save=true){last={md:text,title};$('#outTitle').textContent=title;$('#outBody').innerHTML=md(text);$('#out').hidden=false;$('#out').scrollIntoView({behavior:'smooth'});
   if(save){const h=ls.get('zh',[]);h.unshift({t:title,m:text,d:Date.now()});ls.set('zh',h.slice(0,30));}}
 const showErr=(m,retry)=>{m=CLN(m);if(m){clearTimeout(bht);$('#busy').hidden=true;}const e=$('#err');e.textContent=m;e.hidden=!m;if(m&&retry){const b=document.createElement('button');b.className='go';b.textContent='إعادة المحاولة';b.style.marginTop='10px';b.onclick=retry;e.appendChild(b);}};
-async function run(title,system,prompt,fl,wait){showErr('');if(!fl.length&&!prompt.trim())return showErr('ضيف ملف أو اكتب نص الأول.');
-  busy(true,wait);try{let first=1;const t=await ask(system,parts(prompt,fl),false,x=>{if(first){first=0;busy(false);$('#outTitle').textContent=title;$('#out').hidden=false;$('#out').scrollIntoView({behavior:'smooth'});}$('#outBody').innerHTML=md(x);});showOut(title,t);addXP(10,'gen');}catch(e){showErr(e.message,()=>run(title,system,prompt,fl,wait));}finally{busy(false);}}
+async function run(title,system,prompt,fl,wait){showErr('');window.ZLITE=1;if(!fl.length&&!prompt.trim())return showErr('ضيف ملف أو اكتب نص الأول.');
+  busy(true,wait);try{let first=1;const t=await ask(system,parts(prompt,fl),false,x=>{if(first){first=0;busy(false);$('#outTitle').textContent=title;$('#out').hidden=false;$('#out').scrollIntoView({behavior:'smooth'});}$('#outBody').innerHTML=md(x);});showOut(title,t);addXP(10,'gen');}catch(e){showErr(e.message,()=>run(title,system,prompt,fl,wait));}finally{busy(false);window.ZLITE=0;}}
 // 1 sheet
 const cellH=v=>esc(v==null?'':v).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\n/g,'<br>');
 function sheetHTML(j){
@@ -321,7 +326,7 @@ V.sheet=()=>{app.innerHTML=hint('حل الشيتات','٣ خطوات: الحال
   if(!files.f1.length&&!cs.trim())return showErr('ضيف الحالة (نص أو ملف).');if(!files.f2.length&&!sh.trim())return showErr('ضيف الشيت (نص أو ملف).');
   const p=`المطلوب: حل الشيت التمريضي بناء على حالة المريض.\n\nالحالة (نص): ${cs||'(في الملفات المرفقة، أول الملفات هي الحالة)'}\n\nالشيت (نص): ${sh||'(في الملفات المرفقة، آخر الملفات هي الشيت)'}\n\nالتعليمات: أعد إنتاج الشيت بنفس هيكله وترتيب أقسامه وعناوينه وأعمدة جداوله وبنفس لغته (لو الشيت إنجليزي اكتب الإجابات بالإنجليزي، ولو عربي اكتب بالعربي) واملا كل قسم وكل خانة في الشيت من غير ما تسيب حاجة فاضية، بأسلوب تعليمي وتفكير إكلينيكي مبني على الحالة ونوع المرض (أسباب، علامات، تحاليل، أدوية ودواعيها، رعاية تمريضية وسببها). المعلومات اللي في الحالة اكتبها زي ما هي، واللي مش مذكورة وبتتوقع من المرض اكتبها بعبارة قصيرة وحط جنبها "(متوقع حسب المرض)". متخترعش أرقام أو قيم تحاليل مش في الحالة، واكتب "-" بس لو الخانة مش منطقية للحالة. خانات اسم الطالب والمشرف والسكشن والجروب سيبها فاضية. اكتب القيم اللي ملاتها بين ** ** عشان تطلع بولد، وخلي كل خانة مختصرة ومباشرة. لو خانة فيها عناصر فرعية اكتبها سطر لكل عنصر بالشكل "- Temp: **36.9**". رجّع JSON فقط بالشكل: {"title":"عنوان الشيت","subtitle":"عنوان فرعي","sections":[{"type":"fields","blank":true,"fields":[{"label":"Student Name:","value":""}]},{"heading":"عنوان القسم","type":"fields","fields":[{"label":"Patient Name:","value":"**القيمة**"}]},{"type":"box","text":"Diagnosis: **...**"},{"heading":"عنوان القسم","type":"table","columns":["عمود1","عمود2"],"rows":[["","خلية"]]},{"heading":"عنوان القسم","type":"box","text":"**عنوان فرعي**\n- بند: -"}]}`;
   const go=async()=>{showErr('');busy(true,'بجهز الشيت...');let n=0;
-   try{const t=await ask(BASE+' بتحل شيتات التمريض (تقييم، تشخيصات تمريضية NANDA، أهداف، تدخلات، تقييم) بدقة، وبترجع JSON فقط.',parts(p,[...files.f1,...files.f2]),true,x=>{n=x.length;chunkPct(n,5000);});
+   try{const ck=ckey('sh',p,[...files.f1,...files.f2]);let t=cget(ck);if(t)toast('الشيت ده اتحل قبل كده، ده من الذاكرة (من غير طلب جديد).');else{t=await ask(BASE+' بتحل شيتات التمريض (تقييم، تشخيصات تمريضية NANDA، أهداف، تدخلات، تقييم) بدقة، وبترجع JSON فقط.',parts(p,[...files.f1,...files.f2]),true,x=>{n=x.length;chunkPct(n,5000);});cset(ck,t);}
     let j;try{j=JSON.parse(t.replace(/^\s*```(?:json)?|```\s*$/g,'').trim());}catch(e){j=null;}
     if(!j||!Array.isArray(j.sections)){showOut('حل الشيت',t);addXP(10,'gen');return;}
     const md=sheetMD(j);last={md,title:j.title||'حل الشيت'};$('#pgst').textContent='@page{size:A4;margin:16mm 14mm 18mm;@bottom-left{content:"'+String((j.title||'')+(j.subtitle?' — '+j.subtitle:'')).replace(/["\\\n]/g,' ')+'";font:10px sans-serif;color:#7a88a3}@bottom-right{content:"Page "counter(page)" / "counter(pages);font:10px sans-serif;color:#7a88a3}}';$('#outTitle').textContent=last.title;$('#outBody').innerHTML=sheetHTML(j);$('#out').hidden=false;$('#out').scrollIntoView({behavior:'smooth'});
@@ -348,7 +353,7 @@ V.exp=()=>{app.innerHTML=hint('شرح محاضرة زي الدكتور','ارف�
   const p=`اشرح المحاضرة/الموضوع: "${t}" من الكتاب المرفق زي دكتور بيشرح لطلابه: ابدأ بفكرة عامة، بعدين اشرح بالترتيب خطوة خطوة، اربط الأسباب بالنتائج، وبسط المصطلحات الصعبة، واختم بملخص من 5 نقاط وأسئلة مراجعة قصيرة. ${lang}.\nالتزم بمحتوى الكتاب المرفق فقط ومتضيفش معلومات من خارجه. لو الموضوع مش موجود في الكتاب قول كده بوضوح. اكتب بتنسيق Markdown.`;
   run('شرح: '+t,BASE+' بتشرح زي دكتور جامعي بأسلوب واضح ومتسلسل، من المصدر المرفق فقط.',p,files.f4,'بجهز الشرح...');};};
 // JSON helper
-async function askJSON(system,prompt,fl,wait){busy(true,wait);try{let t=await ask(system,parts(prompt,fl),true);t=t.replace(/^```json|```$/g,'').trim();const j=JSON.parse(t);return j;}finally{busy(false);}}
+async function askJSON(system,prompt,fl,wait){busy(true,wait);window.ZLITE=1;try{let t=await ask(system,parts(prompt,fl),true);t=t.replace(/^```json|```$/g,'').trim();const j=JSON.parse(t);return j;}finally{window.ZLITE=0;busy(false);}}
 // 4 flashcards
 V.cards=()=>{app.innerHTML=hint('فلاش كاردز','بطاقات مراجعة سريعة من كتابك. اضغط على البطاقة عشان تقلبها.')+`<div class="card">${uploader('f5','ارفع الكتاب / الفصل')}
  <label>الموضوع (اختياري)</label><input type="text" id="t" placeholder="مثال: الجهاز التنفسي">
@@ -523,7 +528,7 @@ async function runPipe(opt){ // opt:{title,subtitle,kind,jobs:[{label,pages,get:
   let fatal='';
   const pass=async list=>{let next=0;fin=false;state.forEach((x,i)=>{if(list.includes(i)&&x===3){state[i]=0;doneN--;}});bar();
     const worker=async()=>{for(;;){if(stop||fatal)return;const q=next++;if(q>=list.length)return;const i=list[q];state[i]=1;setR(i,'run','شغال...');
-      try{const fl=await jobs[i].get();fr[i]=0;const j=await askJ(SYS_MEMO,fl,jobs[i].prompt,n=>{fr[i]=Math.min(.95,1-Math.exp(-n/3500));bar();});
+      try{const fl=await jobs[i].get();fr[i]=0;const ck=ckey('mu',jobs[i].prompt,fl);let j=cget(ck,1);if(j)setR(i,'run','من الذاكرة...');else{j=await askJ(SYS_MEMO,fl,jobs[i].prompt,n=>{fr[i]=Math.min(.95,1-Math.exp(-n/3500));bar();});if(okUnit(j))cset(ck,j,1);}
         if(okUnit(j)){res[i]=pickUnit(j);setR(i,'ok',(res[i].en||res[i].ar||'تم'));}else setR(i,'skip','متخطي (مفيهوش محتوى)');
         state[i]=2;doneN++;bar();dl.disabled=!res.some(Boolean);}
       catch(e){state[i]=3;setR(i,'bad','فشل: '+(e.message||'').slice(0,60));doneN++;bar();if(stopErr(e.message)){fatal=e.message;}}}};
@@ -597,7 +602,7 @@ V.lec=()=>{app.innerHTML=hint('محاضرة لمذكرة','ارفع تسجيل �
  <button class="up" id="aRec">${ic('mic')}<b>سجّل بالمايك</b><span id="aT"></span></button>
  <label>عنوان المذكرة (اختياري)</label><input id="lTitle" type="text" placeholder="مثال: محاضرة الجهاز الدوري">
  <button class="go" id="lGo">اعمل المذكرة</button>
- <p class="sm">التسجيل بيتقسم أجزاء كل 4 دقايق، وكل جزء بياخد طلب من حصتك اليومية. أفضل أقصى حد 45 دقيقة. صوت واضح بيدي مذكرة أحسن.</p></div>`+pipeUI();files.f9=files.f9||[];
+ <p class="sm">التسجيل بيتقسم أجزاء كل 5 دقايق، وكل جزء بياخد طلب من حصتك اليومية. أفضل أقصى حد 45 دقيقة. صوت واضح بيدي مذكرة أحسن.</p></div>`+pipeUI();files.f9=files.f9||[];
  $('#aPick').onclick=()=>$('#aIn').click();$('#aIn').onchange=()=>{const f=$('#aIn').files[0];if(f){files.f9=[f];$('#aN').textContent=f.name.slice(0,22)+' ✓';$('#aPick').classList.add('has');}};
  let mr=null,chunks=[],tm=null,t0=0;
  $('#aRec').onclick=async()=>{if(mr){mr.stop();return;}
@@ -606,7 +611,7 @@ V.lec=()=>{app.innerHTML=hint('محاضرة لمذكرة','ارفع تسجيل �
    mr.start();t0=Date.now();$('#aRec').classList.add('rec');$('#aRec b').textContent='اضغط للإيقاف';tm=setInterval(()=>{const s=Math.round((Date.now()-t0)/1000);$('#aT').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');},500);
   }catch(e){showErr('محتاج تسمح للمتصفح بالمايك.');}};
  $('#lGo').onclick=async()=>{showErr('');const f=(files.f9||[])[0];if(!f)return showErr('ارفع ملف صوت أو سجّل الأول.');
-  try{$('#lGo').disabled=true;busy(true,'بجهز الصوت...');const segs=await audioSegments(f,240);busy(false);
+  try{$('#lGo').disabled=true;busy(true,'بجهز الصوت...');const segs=await audioSegments(f,300);busy(false);
    const MAXU=12;const run=segs.slice(0,MAXU);const title=$('#lTitle').value.trim()||'Lecture Memo';
    const jobs=run.map((s,k)=>({label:'الجزء '+(k+1)+' · '+s.label,get:s.get,
     prompt:'ده جزء '+(k+1)+' من '+segs.length+' من تسجيل محاضرة ('+s.label+'). حوّل اللي اتقال في التسجيل لوحدة في مذكرة مذاكرة. اعتمد على الكلام اللي في التسجيل بس. ارجع JSON بالشكل ده بالظبط:\n'+UNIT_SCHEMA+'\n\n'+UNIT_RULES.replace('من المصدر المرفق فقط','من التسجيل المرفق فقط')}));
