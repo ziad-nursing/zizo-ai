@@ -8,9 +8,9 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=26">
+<link rel="stylesheet" href="style.css?v=27">
 <style id="pgst"></style>
-<script>(function(){var V=26;try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){if(j.v!==V&&sessionStorage.zv!==String(j.v)){sessionStorage.zv=String(j.v);(navigator.serviceWorker?navigator.serviceWorker.getRegistrations():Promise.resolve([])).then(function(rs){return Promise.all(rs.map(function(r){return r.unregister()}))}).then(function(){return caches.keys()}).then(function(ks){return Promise.all(ks.filter(function(k){return k!=='zizo-cdn'}).map(function(k){return caches.delete(k)}))}).then(function(){location.reload()})}}).catch(function(){})}catch(e){}})();</script>
+<script>(function(){var V=27;try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){if(j.v!==V&&sessionStorage.zv!==String(j.v)){sessionStorage.zv=String(j.v);(navigator.serviceWorker?navigator.serviceWorker.getRegistrations():Promise.resolve([])).then(function(rs){return Promise.all(rs.map(function(r){return r.unregister()}))}).then(function(){return caches.keys()}).then(function(ks){return Promise.all(ks.filter(function(k){return k!=='zizo-cdn'}).map(function(k){return caches.delete(k)}))}).then(function(){location.reload()})}}).catch(function(){})}catch(e){}})();</script>
 </head>
 <body>
 <div id="splash"><div class="sp-logo"></div><b>ZIZO <em>AI</em></b><div class="sp-bar"><i></i></div></div>
@@ -35,7 +35,7 @@
   </form>
 </dialog>
 <dialog id="dlgP">
-  <div class="sb"><h3>سجّل بياناتك عشان تبدأ</h3>
+  <div class="sb"><div class="wlc"><span class="wl"><svg viewBox="0 0 24 24"><path d="M12 21s-7-4.6-9.2-9A5.4 5.4 0 0 1 12 6a5.4 5.4 0 0 1 9.2 6C19 16.4 12 21 12 21z"/></svg></span><b>أهلا بيك في ZIZO</b></div><ul class="bn"><li>حل شيتات ومذكرات وشرح من ملفاتك أنت</li><li>فلاش كاردز واختبارات تلقائية</li><li>مجاني، من غير أي باسورد</li></ul><h3>سجّل بياناتك عشان تبدأ</h3>
     <p class="hint">اكتب اسمك وفرقتك وإيميلك مرة واحدة بس عشان تستخدم ZIZO. من غير أي باسورد.</p>
     <label>الاسم</label><input type="text" id="pName" autocomplete="name" maxlength="60" placeholder="اسمك">
     <label>الفرقة</label><select id="pYear"><option value="">اختار الفرقة</option><option>الفرقة الأولى</option><option>الفرقة التانية</option><option>الفرقة التالتة</option><option>الفرقة الرابعة</option><option>خريج</option></select>
@@ -44,6 +44,6 @@
     <p class="err" id="pErr"></p>
     <menu><button type="button" class="go" id="pSave">حفظ وابدأ</button></menu></div>
 </dialog>
-<script src="app.js?v=26"></script>
+<script src="app.js?v=27"></script>
 </body>
 </html>

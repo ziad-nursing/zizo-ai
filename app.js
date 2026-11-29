@@ -1,4 +1,4 @@
-const VER=26;
+const VER=27;
 (async()=>{try{const j=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();
  if(j.v!==VER&&sessionStorage.zv!==String(j.v)){sessionStorage.zv=String(j.v);
   const rs=await navigator.serviceWorker?.getRegistrations?.()||[];await Promise.all(rs.map(r=>r.unregister()));
@@ -170,19 +170,28 @@ const app=$('#app');let view='home';
 function keyLabel(){if(!API)return '🔑 حط مفتاح Gemini هنا (مرة واحدة)';
   if(cfg().key)return '🔑 بتستخدم مفتاحك الخاص · اضغط هنا للتحويل لوضع من غير مفتاح';
   const q=ls.get('zq',null);return '⚡ شغال من غير مفتاح'+(q?' · باقي '+Math.max(0,q.l-q.u)+' طلب النهاردة':'')+' · مفتاحك الخاص اختياري';}
-function go(v,arg){try{Aud.stop();}catch(e){speechSynthesis&&speechSynthesis.cancel();}view=v;$('#back').hidden=v==='home';(V[v]||V.home)(arg);scrollTo(0,0);}
+function go(v,arg){try{Aud.stop();}catch(e){speechSynthesis&&speechSynthesis.cancel();}view=v;if(!['home','hist'].includes(v)&&V[v])localStorage.zlast=v;$('#back').hidden=v==='home';(V[v]||V.home)(arg);scrollTo(0,0);navMark();}
 $('#back').onclick=()=>go('home');
+function navMark(){const n=$('#bnav');if(!n)return;n.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.go===view));}
+(function(){if($('#bnav'))return;const n=document.createElement('nav');n.id='bnav';
+ const it=[['home','الرئيسية','<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>'],['sheet','الشيتات','<path d="M7 3h8l4 4v14H7z"/><path d="M15 3v4h4M10 12h6M10 16h6"/>'],['quiz','اختبرني','<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17v.5"/>'],['hist','سجلي','<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>']];
+ n.innerHTML=it.map(x=>`<button type="button" data-go="${x[0]}"><svg viewBox="0 0 24 24">${x[2]}</svg><span>${x[1]}</span></button>`).join('');
+ document.body.appendChild(n);n.querySelectorAll('button').forEach(b=>b.onclick=()=>go(b.dataset.go));})();
 const hint=(t,b)=>`<div class="ph"><h2>${t}</h2><p class="hint">${b}</p></div>`;
 const V={};
 V.home=()=>{const s=stats();
   const tiles=[['sheet','حل الشيتات','املا الشيت على الحالة','sheet'],['sum','تلخيص كتاب','مذكرة من الكتاب بس','sum'],['exp','شرح محاضرة','زي الدكتور عربي وEnglish','exp'],
    ['cards','فلاش كاردز','بطاقات مراجعة من كتابك','cards'],['quiz','اختبرني','أسئلة MCQ من الكتاب','quiz'],['calc','حاسبات','جرعات، محاليل، نقط','calc'],
    ['abbr','اختصارات طبية','ابحث وراجع','abbr'],['hist','سجلي','كل اللي عملته','hist']];
-  app.innerHTML=`<button class="keybtn" id="keyGo">${keyLabel()}</button><section class="hero"><p class="hi">أهلا يا دكتور</p><h1>ذاكر أسرع <em>بذكاء</em></h1>
-   <div class="stats"><div>${ic('fire')}<b>${s.streak}</b><small>يوم متتالي</small></div><div>${ic('star')}<b>${s.xp}</b><small>نقطة XP</small></div><div><b>${level(s.xp)}</b><small>المستوى</small></div></div>
-   <div class="lv"><i style="width:${s.xp%100}%"></i></div></section>
-   <div class="grid">${tiles.map((t,i)=>`<button class="tile t${i%4}" data-go="${t[0]}"><span class="ti">${ic(t[3])}</span><b>${t[1]}</b><small>${t[2]}</small></button>`).join('')}</div>
-   <p class="foot">كل الأدوات بتعتمد على ملفاتك أنت. مفيش حاجة بتتحفظ على سيرفر.</p>`;
+  const nm=(localStorage.zname||'').trim().split(/\s+/)[0],pct=s.xp%100,last=localStorage.zlast,LN={sheet:'حل الشيتات',sum:'تلخيص كتاب',exp:'شرح محاضرة',cards:'فلاش كاردز',quiz:'اختبرني',calc:'حاسبات',abbr:'اختصارات طبية'};
+  app.innerHTML=`<button class="keybtn" id="keyGo">${keyLabel()}</button><section class="hero2"><i class="orb o1"></i><i class="orb o2"></i>
+   <div class="hr"><div class="hl"><p class="hi">أهلا ${nm?'يا '+esc(nm):'يا دكتور'} 👋</p><h1>ذاكر أسرع <em>بذكاء</em></h1><p class="sub">كل أدواتك في مكان واحد، من كتابك أنت.</p></div>
+   <div class="ring"><svg viewBox="0 0 36 36"><circle class="rb" cx="18" cy="18" r="15.5"/><circle class="rf" cx="18" cy="18" r="15.5" pathLength="100" stroke-dasharray="${pct} 100"/></svg><b>${level(s.xp)}</b><small>المستوى</small></div></div>
+   <div class="chips2"><span>${ic('fire')} ${s.streak} يوم متتالي</span><span>${ic('star')} ${s.xp} XP</span><span>${100-pct} XP للمستوى الجاي</span></div>
+   ${last&&LN[last]?`<button class="resume" data-go="${last}"><span>كمّل من حيث وقفت</span><b>${LN[last]}</b></button>`:''}</section>
+   <h3 class="sec">أدواتك</h3>
+   <div class="grid">${tiles.map((t,i)=>`<button class="tile t${i%4}" style="--d:${i*45}ms" data-go="${t[0]}"><span class="ti">${ic(t[3])}</span><b>${t[1]}</b><small>${t[2]}</small></button>`).join('')}</div>
+   <p class="foot">كل الأدوات بتعتمد على ملفاتك أنت. مفيش ملفاتك بتتحفظ على سيرفر.</p>`;
   $$('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));$('#keyGo').onclick=()=>{if(API&&cfg().key){if(confirm('تحويل لوضع من غير مفتاح؟ هيتمسح المفتاح المحفوظ على الجهاز ده (مش هيتأثر أي حاجة تانية).')){localStorage.removeItem('zk');ensureTok().catch(()=>{});toast('اتحوّلت لوضع من غير مفتاح');go('home');}}else $('#btnSet').click();};};
 // generic output
 let last={md:'',title:''};
@@ -469,5 +478,5 @@ function profPrompt(){if(!API||localStorage.zp==='1')return;const d=document.get
   g('pSave').disabled=true;try{const t=await ensureTok();let r=await fetch(API+'/profile',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+t},body:JSON.stringify({name:n,year:y,email:e})});
    if(r.status===401){localStorage.removeItem('zdt');const t2=await ensureTok(true);r=await fetch(API+'/profile',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+t2},body:JSON.stringify({name:n,year:y,email:e})});}
    const j=await r.json().catch(()=>({}));if(!r.ok){g('pErr').textContent=(j.error&&j.error.message)||'حصل خطأ. جرب تاني.';return;}
-   localStorage.zp='1';g('dlgP').close();toast('تم الحفظ، شكراً');}catch(x){g('pErr').textContent='مفيش اتصال. جرب تاني.';}finally{g('pSave').disabled=false;}};
+   localStorage.zp='1';localStorage.zname=n;g('dlgP').close();if(typeof view!=='undefined'&&view==='home')go('home');toast('تم الحفظ، شكراً');}catch(x){g('pErr').textContent='مفيش اتصال. جرب تاني.';}finally{g('pSave').disabled=false;}};
  profPrompt();})();
