@@ -1,4 +1,4 @@
-const VER=30;
+const VER=31;
 (async()=>{try{const j=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();
  if(j.v!==VER&&sessionStorage.zv!==String(j.v)){sessionStorage.zv=String(j.v);
   const rs=await navigator.serviceWorker?.getRegistrations?.()||[];await Promise.all(rs.map(r=>r.unregister()));
@@ -37,6 +37,10 @@ function toast(m){m=CLN(m);const t=$('#toast');t.textContent=m;t.hidden=false;cl
 // ---------- theme / chrome
 function theme(d){document.documentElement.dataset.theme=d?'dark':'';localStorage.zt=d?'1':'';$('meta[name=theme-color]').content=d?'#050d1c':'#0a1a33';}
 theme(!!localStorage.zt);
+Object.assign(P,{
+ sim:'<path d="M3 12h4l2-5 4 10 2-5h6"/><rect x="2" y="4" width="20" height="16" rx="3"/>',
+ memo:'<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5M9 9h3"/>',
+ mic:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6"/>'});
 $('#btnTheme').innerHTML=ic('moon');$('#btnSet').innerHTML=ic('gear');$('#logo').innerHTML=ic('heart');$('#wi').innerHTML=ic('shield');$('#back').innerHTML=ic('back');
 $('#btnTheme').onclick=()=>theme(!localStorage.zt);
 document.querySelector('.sp-logo').innerHTML=ic('heart');
@@ -130,8 +134,8 @@ async function ask(system,ps,json,onChunk){
         const gc={temperature:.3,maxOutputTokens:json?6000:8000};if(json)gc.responseMimeType='application/json';
         if(think)gc.thinkingConfig={thinkingLevel:m==='gemini-3.8-flash'?'low':'minimal'};
         const payload={system_instruction:{parts:[{text:system}]},contents:[{role:'user',parts:ps}],generationConfig:gc};
-        ctl=new AbortController();arm(window.ZT1||120000);
-        r=await gFetch(m,stream,JSON.stringify(payload),ctl.signal);
+        ctl=new AbortController();arm(window.ZT1||40000);
+        try{r=await gFetch(m,stream,JSON.stringify(payload),ctl.signal);}catch(e){if(idle&&m!==list[list.length-1]){idle=false;continue outer;}throw e;}
         if(r.ok)break outer;
         j=await r.clone().json().catch(()=>({}));if(Array.isArray(j))j=j[0]||{};const msg=((j.error||{}).message||'');
         if(think&&r.status===400&&/think/i.test(msg))continue;
@@ -290,7 +294,7 @@ function bindOut(){$('#bCopy').onclick=async()=>{try{await navigator.clipboard.w
   $('#bSpeak').onclick=()=>Aud.start();$('#pPlay').onclick=()=>Aud.start();$('#pPause').onclick=()=>Aud.pause();$('#pStop').onclick=()=>Aud.stop();}
 function showOut(title,text,save=true){last={md:text,title};$('#outTitle').textContent=title;$('#outBody').innerHTML=md(text);$('#out').hidden=false;$('#out').scrollIntoView({behavior:'smooth'});
   if(save){const h=ls.get('zh',[]);h.unshift({t:title,m:text,d:Date.now()});ls.set('zh',h.slice(0,30));}}
-const showErr=(m,retry)=>{m=CLN(m);const e=$('#err');e.textContent=m;e.hidden=!m;if(m&&retry){const b=document.createElement('button');b.className='go';b.textContent='إعادة المحاولة';b.style.marginTop='10px';b.onclick=retry;e.appendChild(b);}};
+const showErr=(m,retry)=>{m=CLN(m);if(m){clearTimeout(bht);$('#busy').hidden=true;}const e=$('#err');e.textContent=m;e.hidden=!m;if(m&&retry){const b=document.createElement('button');b.className='go';b.textContent='إعادة المحاولة';b.style.marginTop='10px';b.onclick=retry;e.appendChild(b);}};
 async function run(title,system,prompt,fl,wait){showErr('');if(!fl.length&&!prompt.trim())return showErr('ضيف ملف أو اكتب نص الأول.');
   busy(true,wait);try{let first=1;const t=await ask(system,parts(prompt,fl),false,x=>{if(first){first=0;busy(false);$('#outTitle').textContent=title;$('#out').hidden=false;$('#out').scrollIntoView({behavior:'smooth'});}$('#outBody').innerHTML=md(x);});showOut(title,t);addXP(10,'gen');}catch(e){showErr(e.message,()=>run(title,system,prompt,fl,wait));}finally{busy(false);}}
 // 1 sheet
@@ -475,13 +479,10 @@ go('home');
 if(API&&!cfg().key&&!dtok())ensureTok().catch(()=>{});
 
 // ===================== v28: simulator, memo maker, lecture memo =====================
-Object.assign(P,{
- sim:'<path d="M3 12h4l2-5 4 10 2-5h6"/><rect x="2" y="4" width="20" height="16" rx="3"/>',
- memo:'<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5M9 9h3"/>',
- mic:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6"/>'});
+
 const pj=t=>JSON.parse(String(t).replace(/^\s*```(?:json)?|```\s*$/g,'').trim());
 const stopErr=m=>/حصة|الحد اليومي|سجّل|مفتاح|وصلت|استهلكت|انتهت|الشبكة دي/.test(m||'');
-async function askJ(sys,fl,prompt,onp){let last;window.ZT1=75000;for(let a=0;a<2;a++){try{return pj(await ask(sys,parts(prompt,fl),true,x=>{if(onp)onp(x.length);else chunkPct(x.length,4500);}));}catch(e){if(stopErr(e.message))throw e;last=e;}}throw last;}
+async function askJ(sys,fl,prompt,onp){let last;window.ZT1=40000;for(let a=0;a<2;a++){try{return pj(await ask(sys,parts(prompt,fl),true,x=>{if(onp)onp(x.length);else chunkPct(x.length,4500);}));}catch(e){if(stopErr(e.message))throw e;last=e;}}throw last;}
 function upBtn(id,label){files[id]=files[id]||[];const n=files[id].length;return `<button class="up ${n?'has':''}" data-for="${id}">${ic('up')}<b>${label}</b><span>${n?n+' ملف ✓':''}</span></button>`;}
 // ---------- memo PDF engine loader
 let ZM_F=null;
