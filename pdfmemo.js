@@ -91,7 +91,7 @@ async function build(PDFLib,fontkit,F,data){
   txt(data.kind==='lecture'?'LECTURE MEMO':'STUDY MEMO',{x0:M+10,x1:W-M-10,y:y+30,size:10,bold:true,color:'#9fb4d6',dir:'ltr'});
   y=250;
   {const L=layout(data.title||'Memo',{size:30,bold:true,width:W-2*M-20});L.lines.forEach(ln=>{drawLine(ln,L,M+10,W-M-10,y,'#ffffff',L.dir==='rtl'?'r':'l');y+=L.lh*1.02;});
-   if(data.subtitle){y+=6;const S=layout(data.subtitle,{size:13,width:W-2*M-20});S.lines.forEach(ln=>{drawLine(ln,S,M+10,W-M-10,y,'#b9efe9',S.dir==='rtl'?'r':'l');y+=S.lh;});}}
+   if(data.subtitle){y+=6;[].concat(data.subtitle).forEach(st=>{const S=layout(st,{size:13,width:W-2*M-20});S.lines.forEach(ln=>{drawLine(ln,S,M+10,W-M-10,y,'#b9efe9','l');y+=S.lh;});});}}
   let cy=H*.38+60;
   const infoY=H*.38+28;const inf=[];if(data.author)inf.push(data.author);inf.push((data.units||[]).length+' units - '+(data.date||''));
   {let yy=H-infoY+0;yy=H*.62+28;inf.forEach((t,k)=>{txt(t,{x0:M+10,x1:W-M-10,y:yy+k*20,size:k?10:14,bold:!k,color:k?K.gray:K.navy});});}
@@ -105,10 +105,12 @@ async function build(PDFLib,fontkit,F,data){
   units.forEach((u,ui)=>{
     hdr=('Unit '+(ui+1)+' - '+clean(u.en||u.ar||'')).slice(0,70);newPage();startPage[ui]=pn;
     // banner
-    const bh=64;page.drawRectangle({x:M,y:H-(y+bh),width:W-2*M,height:bh,color:col(K.navy)});page.drawRectangle({x:M,y:H-(y+bh),width:5,height:bh,color:col(K.teal)});
+    const LE=u.en?layout(u.en,{size:14.5,bold:true,width:W-2*M-34,dir:'ltr'}):null,LA=u.ar?layout(u.ar,{size:12.5,bold:true,width:W-2*M-34,dir:'rtl'}):null;
+    const bh=26+(LE?LE.lines.length*LE.lh:0)+(LA?LA.lines.length*LA.lh:0)+10;ensure(bh+30);
+    page.drawRectangle({x:M,y:H-(y+bh),width:W-2*M,height:bh,color:col(K.navy)});page.drawRectangle({x:M,y:H-(y+bh),width:5,height:bh,color:col(K.teal)});
     txt('UNIT '+(ui+1)+(u.pages?'  -  pp. '+u.pages:''),{x0:M+16,x1:W-M-14,y:y+9,size:8.5,bold:true,color:'#6ff5e6',dir:'ltr'});
-    if(u.en){const L=layout(u.en,{size:15,bold:true,width:(W-2*M)*.62,dir:'ltr'});drawLine(L.lines[0],L,M+16,W-M,y+24,'#ffffff','l');}
-    if(u.ar){const L=layout(u.ar,{size:13,bold:true,width:(W-2*M)*.5,dir:'rtl'});const ln=L.lines[0];if(ln)drawLine(ln,L,M,W-M-14,y+(u.en?40:24),'#b9efe9','r');}
+    let by=y+24;if(LE)LE.lines.forEach(ln=>{drawLine(ln,LE,M+16,W-M-14,by,'#ffffff','l');by+=LE.lh;});
+    if(LA)LA.lines.forEach(ln=>{drawLine(ln,LA,M+16,W-M-14,by,'#b9efe9','r');by+=LA.lh;});
     y+=bh+14;
     (u.sections||[]).forEach(s=>{
       if(s.h)h2(s.h,{dir:'ltr'});
@@ -124,10 +126,10 @@ async function build(PDFLib,fontkit,F,data){
         const sy=y;let yy=sy+4;a.lines.forEach(ln=>{drawLine(ln,a,M+8,M+half-6,yy,K.navy,'l');yy+=a.lh;});yy=sy+4;b.lines.forEach(ln=>{drawLine(ln,b,M+half+6,W-M-8,yy,K.ink,'r');yy+=b.lh;});y=sy+h;});y+=8;}
     if((u.recap||[]).length){box(u.recap.map(t=>({text:t,bullet:true,size:10.1})),{bg:K.tealL,border:K.teal,accent:K.teal,label:'RECAP  -  \u062E\u0644\u0627\u0635\u0629 \u0627\u0644\u0648\u062D\u062F\u0629',lc:K.teal});}
     const qz=(u.quiz||[]).filter(q=>q&&q.q&&Array.isArray(q.o)&&q.o.length>1);
-    if(qz.length){ensure(70);h2('Quick check  -  \u0627\u062E\u062A\u0628\u0631 \u0646\u0641\u0633\u0643 (\u0645\u0646 \u0639\u0646\u062F\u064A\u060C \u0645\u0634 \u0645\u0646 \u0627\u0644\u0643\u062A\u0627\u0628)',{dir:'ltr',size:11.5});
+    if(qz.length){ensure(150);h2('Quick check  -  \u0627\u062E\u062A\u0628\u0631 \u0646\u0641\u0633\u0643 (\u0645\u0646 \u0639\u0646\u062F\u064A\u060C \u0645\u0634 \u0645\u0646 \u0627\u0644\u0643\u062A\u0627\u0628)',{dir:'ltr',size:11.5});
       qz.forEach((q,k)=>{ensure(86);para((k+1)+'. '+q.q,{bold:true,size:10.3,gap:2});
         q.o.forEach((o,j)=>para(String.fromCharCode(97+j)+') '+o,{size:10,x0:M+12,gap:1,color:K.ink}));
-        const L=String.fromCharCode(97+(+q.c||0));para('Answer: '+L+(q.why?'  -  '+q.why:''),{size:9.6,color:K.green,bold:true,gap:7,x0:M+12});});}
+        const L=String.fromCharCode(97+(+q.c||0));para('Answer: '+L,{size:9.6,color:K.green,bold:true,gap:1,x0:M+12,dir:'ltr'});if(q.why)para(q.why,{size:9.4,color:K.gray,gap:7,x0:M+12});else y+=6;});}
   });
   // ---------- contents fill
   contentPages.forEach((cp,k)=>{page=cp;y=TOP;

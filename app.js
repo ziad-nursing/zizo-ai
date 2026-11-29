@@ -1,4 +1,4 @@
-const VER=28;
+const VER=29;
 (async()=>{try{const j=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();
  if(j.v!==VER&&sessionStorage.zv!==String(j.v)){sessionStorage.zv=String(j.v);
   const rs=await navigator.serviceWorker?.getRegistrations?.()||[];await Promise.all(rs.map(r=>r.unregister()));
@@ -476,7 +476,7 @@ Object.assign(P,{
  mic:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6"/>'});
 const pj=t=>JSON.parse(String(t).replace(/^\s*```(?:json)?|```\s*$/g,'').trim());
 const stopErr=m=>/حصة|الحد اليومي|سجّل|مفتاح|وصلت|استهلكت|انتهت|الشبكة دي/.test(m||'');
-async function askJ(sys,fl,prompt){let last;for(let a=0;a<2;a++){try{return pj(await ask(sys,parts(prompt,fl),true));}catch(e){if(stopErr(e.message))throw e;last=e;}}throw last;}
+async function askJ(sys,fl,prompt){let last;window.ZT1=75000;for(let a=0;a<2;a++){try{return pj(await ask(sys,parts(prompt,fl),true,x=>setStage('الرد بيتكتب... '+x.length+' حرف')));}catch(e){if(stopErr(e.message))throw e;last=e;}}throw last;}
 function upBtn(id,label){files[id]=files[id]||[];const n=files[id].length;return `<button class="up ${n?'has':''}" data-for="${id}">${ic('up')}<b>${label}</b><span>${n?n+' ملف ✓':''}</span></button>`;}
 // ---------- memo PDF engine loader
 let ZM_F=null;
@@ -558,7 +558,7 @@ V.memo=()=>{app.innerHTML=hint('مذكرة من كتاب','ارفع الكتاب
    const jobs=run.map((c,k)=>({label:'الوحدة '+(k+1)+' · صفحات '+c[0].n+'-'+c[c.length-1].n,get:()=>atomParts(c),
     prompt:'حوّل الجزء المرفق (صفحات '+c[0].n+' إلى '+c[c.length-1].n+') لوحدة في مذكرة مذاكرة. ارجع JSON بالشكل ده بالظبط:\n'+UNIT_SCHEMA+'\n\n'+UNIT_RULES}));
    $('#mInfo').textContent=chunks.length>MAXU?'الكتاب فيه '+chunks.length+' وحدة. هنعمل أول '+MAXU+' (لحد صفحة '+lastN+'). كمل بعدها من صفحة '+(lastN+1)+'.':'';
-   await runPipe({title,subtitle:'Study Memo  -  \u0645\u0630\u0643\u0631\u0629 \u0645\u0630\u0627\u0643\u0631\u0629',kind:'memo',jobs,pool:2});
+   await runPipe({title,subtitle:['Study Memo','\u0645\u0630\u0643\u0631\u0629 \u0645\u0630\u0627\u0643\u0631\u0629'],kind:'memo',jobs,pool:2});
   }catch(e){busy(false);showErr(e.message||'حصل خطأ. جرب تاني.');}finally{const b=$('#mGo');if(b){b.disabled=false;b.textContent='ابدأ مذكرة جديدة';}}};};
 // ---------- lecture audio to memo
 const aBuf=f=>f.arrayBuffer();
@@ -599,7 +599,7 @@ V.lec=()=>{app.innerHTML=hint('محاضرة لمذكرة','ارفع تسجيل �
    const jobs=run.map((s,k)=>({label:'الجزء '+(k+1)+' · '+s.label,get:s.get,
     prompt:'ده جزء '+(k+1)+' من '+segs.length+' من تسجيل محاضرة ('+s.label+'). حوّل اللي اتقال في التسجيل لوحدة في مذكرة مذاكرة. اعتمد على الكلام اللي في التسجيل بس. ارجع JSON بالشكل ده بالظبط:\n'+UNIT_SCHEMA+'\n\n'+UNIT_RULES.replace('من المصدر المرفق فقط','من التسجيل المرفق فقط')}));
    $('#mInfo').textContent=segs.length>MAXU?'التسجيل فيه '+segs.length+' جزء. هنعمل أول '+MAXU+' بس (حوالي '+MAXU*4+' دقيقة). قصّ الباقي وارفعه تاني.':'';
-   await runPipe({title,subtitle:'Lecture Memo  -  \u0645\u0630\u0643\u0631\u0629 \u0645\u062D\u0627\u0636\u0631\u0629',kind:'lecture',jobs,pool:2});
+   await runPipe({title,subtitle:['Lecture Memo','\u0645\u0630\u0643\u0631\u0629 \u0645\u062D\u0627\u0636\u0631\u0629'],kind:'lecture',jobs,pool:2});
   }catch(e){busy(false);showErr(e.message||'حصل خطأ. جرب تاني.');}finally{$('#lGo').disabled=false;}};};
 
 // ---------- patient case simulator
@@ -615,7 +615,7 @@ V.sim=()=>{app.innerHTML=hint('محاكي الحالات','مريض افتراض
  <label>المستوى</label><select id="sLv"><option>سهل</option><option selected>متوسط</option><option>صعب</option></select>
  ${upBtn('f7','ارفع كتابك عشان الحالة تطلع منه (اختياري)')}
  <button class="go" id="sGo">ابدأ حالة جديدة</button></div><div id="sim"></div><div id="err" class="err" hidden></div>`;bindUp();
- $('#sGo').onclick=async()=>{showErr('');const p=`اعمل حالة مريض تعليمية للمحاكاة. التخصص: ${$('#sSp').value}. ${$('#sTp').value.trim()?'الموضوع: '+$('#sTp').value.trim()+'. ':''}المستوى: ${$('#sLv').value}.${(files.f7||[]).length?' استخدم المرفق كمصدر للحالة والتصرفات (ماتخرجش عنه).':''}\nارجع JSON بالشكل ده:\n${SIM_SCHEMA}\n\nقواعد:\n1) من 5 إلى 6 خطوات، وكل خطوة 4 اختيارات: واحد quality=2 (الأفضل)، واحد quality=1 (مقبول لكن مش الأولوية)، واتنين quality=0 (غلط أو خطر). عشوائي ترتيبهم.\n2) result بيوصف حالة المريض بعد القرار (يتحسن لو 2، ثابت لو 1، يسوء لو 0)، و vitals بتتغير بشكل واقعي وبنفس الشكل.\n3) situation من الخطوة التانية فما فوق بتوصف المريض بعد القرار الجيد، و situation_bad بتوصفه بعد القرار الضعيف.\n4) التصرفات حسب أولويات التمريض القياسية (ABC، السلامة، التقييم قبل التدخل...). ماتحطش جرعات محددة إلا لو معروفة ومتفق عليها.\n5) اللغة: مصري مبسط مع المصطلحات الطبية بالإنجليزي. الرد JSON فقط.`;
+ $('#sGo').onclick=async()=>{showErr('');const p=`اعمل حالة مريض تعليمية للمحاكاة. التخصص: ${$('#sSp').value}. ${$('#sTp').value.trim()?'الموضوع: '+$('#sTp').value.trim()+'. ':''}المستوى: ${$('#sLv').value}.${(files.f7||[]).length?' استخدم المرفق كمصدر للحالة والتصرفات (ماتخرجش عنه).':''}\nارجع JSON بالشكل ده:\n${SIM_SCHEMA}\n\nقواعد:\n1) 5 خطوات بالظبط، وكل خطوة 4 اختيارات: واحد quality=2 (الأفضل)، واحد quality=1 (مقبول لكن مش الأولوية)، واتنين quality=0 (غلط أو خطر). عشوائي ترتيبهم.\n2) result بيوصف حالة المريض بعد القرار (يتحسن لو 2، ثابت لو 1، يسوء لو 0)، و vitals بتتغير بشكل واقعي وبنفس الشكل.\n3) situation من الخطوة التانية فما فوق بتوصف المريض بعد القرار الجيد، و situation_bad بتوصفه بعد القرار الضعيف.\n4) التصرفات حسب أولويات التمريض القياسية (ABC، السلامة، التقييم قبل التدخل...). ماتحطش جرعات محددة إلا لو معروفة ومتفق عليها.\n5) اللغة: مصري مبسط مع المصطلحات الطبية بالإنجليزي. الرد JSON فقط.`;
   const go=async()=>{showErr('');$('#sGo').disabled=true;busy(true,'بجهز المريض...');
    try{const j=await askJ(SIM_SYS,files.f7||[],p);if(!j||!Array.isArray(j.steps)||j.steps.length<2||!j.steps.every(s=>Array.isArray(s.options)&&s.options.length>1))throw new Error('الحالة مجتش كاملة. جرب تاني.');busy(false);simPlay(j);addXP(5);}
    catch(e){busy(false);showErr(e.name==='SyntaxError'?'الحالة مجتش بالشكل المطلوب. جرب تاني.':e.message,go);}finally{$('#sGo').disabled=false;}};go();};};
