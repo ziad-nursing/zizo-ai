@@ -1,4 +1,4 @@
-const VER=27;
+const VER=28;
 (async()=>{try{const j=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();
  if(j.v!==VER&&sessionStorage.zv!==String(j.v)){sessionStorage.zv=String(j.v);
   const rs=await navigator.serviceWorker?.getRegistrations?.()||[];await Promise.all(rs.map(r=>r.unregister()));
@@ -180,10 +180,10 @@ function navMark(){const n=$('#bnav');if(!n)return;n.querySelectorAll('button').
 const hint=(t,b)=>`<div class="ph"><h2>${t}</h2><p class="hint">${b}</p></div>`;
 const V={};
 V.home=()=>{const s=stats();
-  const tiles=[['sheet','حل الشيتات','املا الشيت على الحالة','sheet'],['sum','تلخيص كتاب','مذكرة من الكتاب بس','sum'],['exp','شرح محاضرة','زي الدكتور عربي وEnglish','exp'],
+  const tiles=[['sim','محاكي الحالات','قرر وشوف المريض بيتحسن ولا لأ','sim'],['memo','مذكرة من كتاب','PDF منظم بالإنجليزي والمصري','memo'],['lec','محاضرة لمذكرة','صوت المحاضرة يتحول PDF','mic'],['sheet','حل الشيتات','املا الشيت على الحالة','sheet'],['sum','تلخيص كتاب','مذكرة من الكتاب بس','sum'],['exp','شرح محاضرة','زي الدكتور عربي وEnglish','exp'],
    ['cards','فلاش كاردز','بطاقات مراجعة من كتابك','cards'],['quiz','اختبرني','أسئلة MCQ من الكتاب','quiz'],['calc','حاسبات','جرعات، محاليل، نقط','calc'],
    ['abbr','اختصارات طبية','ابحث وراجع','abbr'],['hist','سجلي','كل اللي عملته','hist']];
-  const nm=(localStorage.zname||'').trim().split(/\s+/)[0],pct=s.xp%100,last=localStorage.zlast,LN={sheet:'حل الشيتات',sum:'تلخيص كتاب',exp:'شرح محاضرة',cards:'فلاش كاردز',quiz:'اختبرني',calc:'حاسبات',abbr:'اختصارات طبية'};
+  const nm=(localStorage.zname||'').trim().split(/\s+/)[0],pct=s.xp%100,last=localStorage.zlast,LN={sim:'محاكي الحالات',memo:'مذكرة من كتاب',lec:'محاضرة لمذكرة',sheet:'حل الشيتات',sum:'تلخيص كتاب',exp:'شرح محاضرة',cards:'فلاش كاردز',quiz:'اختبرني',calc:'حاسبات',abbr:'اختصارات طبية'};
   app.innerHTML=`<button class="keybtn" id="keyGo">${keyLabel()}</button><section class="hero2"><i class="orb o1"></i><i class="orb o2"></i>
    <div class="hr"><div class="hl"><p class="hi">أهلا ${nm?'يا '+esc(nm):'يا دكتور'} 👋</p><h1>ذاكر أسرع <em>بذكاء</em></h1><p class="sub">كل أدواتك في مكان واحد، من كتابك أنت.</p></div>
    <div class="ring"><svg viewBox="0 0 36 36"><circle class="rb" cx="18" cy="18" r="15.5"/><circle class="rf" cx="18" cy="18" r="15.5" pathLength="100" stroke-dasharray="${pct} 100"/></svg><b>${level(s.xp)}</b><small>المستوى</small></div></div>
@@ -468,6 +468,178 @@ go('home');
 
 ['ze'].forEach(k=>localStorage.removeItem(k));if((localStorage.zt||'').length>1)localStorage.zt='';
 if(API&&!cfg().key&&!dtok())ensureTok().catch(()=>{});
+
+// ===================== v28: simulator, memo maker, lecture memo =====================
+Object.assign(P,{
+ sim:'<path d="M3 12h4l2-5 4 10 2-5h6"/><rect x="2" y="4" width="20" height="16" rx="3"/>',
+ memo:'<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5M9 9h3"/>',
+ mic:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6"/>'});
+const pj=t=>JSON.parse(String(t).replace(/^\s*```(?:json)?|```\s*$/g,'').trim());
+const stopErr=m=>/حصة|الحد اليومي|سجّل|مفتاح|وصلت|استهلكت|انتهت|الشبكة دي/.test(m||'');
+async function askJ(sys,fl,prompt){let last;for(let a=0;a<2;a++){try{return pj(await ask(sys,parts(prompt,fl),true));}catch(e){if(stopErr(e.message))throw e;last=e;}}throw last;}
+function upBtn(id,label){files[id]=files[id]||[];const n=files[id].length;return `<button class="up ${n?'has':''}" data-for="${id}">${ic('up')}<b>${label}</b><span>${n?n+' ملف ✓':''}</span></button>`;}
+// ---------- memo PDF engine loader
+let ZM_F=null;
+async function memoPDF(data){
+  if(!window.PDFLib)await loadJs('https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js');
+  if(!window.fontkit)await loadJs('https://cdn.jsdelivr.net/npm/@pdf-lib/fontkit@1.1.1/dist/fontkit.umd.min.js');
+  if(!window.ZMemo)await loadJs('pdfmemo.js?v='+VER);
+  if(!ZM_F){const g=async f=>{const r=await fetch(f+'?v='+VER);if(!r.ok)throw new Error('font');return r.arrayBuffer();};const r=await Promise.all(['zf-ar-r.ttf','zf-ar-b.ttf','zf-en-r.ttf','zf-en-b.ttf'].map(g));ZM_F={arR:r[0],arB:r[1],enR:r[2],enB:r[3]};}
+  pdfLib=window.PDFLib;
+  return await ZMemo.build(window.PDFLib,window.fontkit,ZM_F,data);}
+const UNIT_SCHEMA='{"skip":false,"en":"عنوان الوحدة بالإنجليزي","ar":"عنوان الوحدة بالمصري","sections":[{"h":"عنوان القسم بالإنجليزي","en":["نقطة قصيرة بالإنجليزي"],"ar":["شرح بالمصري لنفس النقطة"]}],"key":["معلومة مهمة بالظبط (رقم/جرعة/علامة)"],"terms":[{"en":"term","ar":"معناه بالمصري"}],"recap":["خلاصة"],"quiz":[{"q":"سؤال","o":["أ","ب","ج","د"],"c":0,"why":"سبب الإجابة بالمصري"}]}';
+const UNIT_RULES='قواعد صارمة:\n1) كل المعلومات من المصدر المرفق فقط. ممنوع تضيف أي معلومة أو رقم أو جرعة من برا.\n2) من 2 إلى 5 أقسام، وكل قسم من 2 إلى 5 نقاط قصيرة (جملة واحدة لكل نقطة). حقل ar جواه شرح بالمصري المبسط بنفس عدد نقاط en، مع إبقاء المصطلحات الطبية بالإنجليزي.\n3) key من 2 إلى 4، terms من 4 إلى 8، recap من 3 إلى 5، quiz بالظبط 3 أسئلة اختيار من متعدد (4 اختيارات، c هو رقم الإجابة الصح من 0 إلى 3) من نفس الجزء.\n4) لو المصدر مكتوب بالعربي بس: اكتب en فاضي [] واكتب الشرح في ar.\n5) لو الجزء مفيهوش محتوى تعليمي (غلاف، صفحة فاضية، فهرس بس، أو صوت من غير كلام) رجّع {"skip":true} بس.\n6) كن مختصر: الرد كله JSON فقط من غير أي نص برا الـ JSON.';
+const SYS_MEMO=BASE+' بتحول الكتب والمحاضرات لمذكرات مذاكرة منظمة، من المصدر المرفق فقط وبدقة. بترجع JSON فقط.';
+function okUnit(j){return j&&!j.skip&&(Array.isArray(j.sections)&&j.sections.length);}
+function pickUnit(j){return{en:String(j.en||'').trim(),ar:String(j.ar||'').trim(),sections:(j.sections||[]).map(s=>({h:s.h||'',en:[].concat(s.en||[]).filter(Boolean),ar:[].concat(s.ar||[]).filter(Boolean)})),key:[].concat(j.key||[]).filter(Boolean),terms:(j.terms||[]).filter(t=>t&&t.en),recap:[].concat(j.recap||[]).filter(Boolean),quiz:(j.quiz||[]).filter(q=>q&&q.q&&Array.isArray(q.o)&&q.o.length>1)};}
+// ---------- generic pipeline UI
+function pipeUI(){return `<div id="mProg" class="mprog" hidden><div class="mbar"><i id="mBar"></i></div><p id="mSt" class="msg"></p><div id="mRows"></div>
+ <div class="two"><button class="go" id="mDl" disabled>تحميل PDF</button><button class="go warnb" id="mStop">إيقاف</button></div><div id="mShare"></div><p class="sm" id="mInfo"></p></div><div id="err" class="err" hidden></div>`;}
+async function runPipe(opt){ // opt:{title,subtitle,kind,jobs:[{label,pages,get:async()=>fl,prompt}],pool}
+  const jobs=opt.jobs,res=new Array(jobs.length),state=jobs.map(()=>0);let stop=false,doneN=0,pdfBytes=0;
+  $('#mProg').hidden=false;$('#mRows').innerHTML=jobs.map((j,i)=>`<div class="mrow" id="mr${i}"><span class="dot"></span><b>${esc(j.label)}</b><small>في الانتظار</small></div>`).join('');
+  const bar=()=>{$('#mBar').style.width=Math.round(doneN/jobs.length*100)+'%';$('#mSt').textContent='خلصت '+doneN+' من '+jobs.length+' وحدة';};bar();
+  const setR=(i,cls,t)=>{const r=$('#mr'+i);if(r){r.className='mrow '+cls;r.querySelector('small').textContent=t;}};
+  $('#mStop').onclick=()=>{stop=true;$('#mStop').disabled=true;$('#mSt').textContent='بوقف بعد الوحدات الشغالة دلوقتي...';};
+  const dl=$('#mDl');dl.disabled=true;
+  const build=async()=>{const us=res.filter(Boolean).map((u,i)=>u);return await memoPDF({title:opt.title,subtitle:opt.subtitle,kind:opt.kind,author:localStorage.zname||'',date:new Date().toISOString().slice(0,10),units:us});};
+  dl.onclick=async()=>{dl.disabled=true;const old=dl.textContent;dl.textContent='بجهز الملف...';
+    try{const b=await build();const blob=new Blob([b],{type:'application/pdf'});const name='ZIZO-'+(opt.kind==='lecture'?'lecture':'memo')+'-'+new Date().toISOString().slice(0,10)+'.pdf';
+      const f=new File([blob],name,{type:'application/pdf'});const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);
+      $('#mInfo').textContent='حجم الملف: '+(b.length/1048576).toFixed(2)+' ميجا · '+res.filter(Boolean).length+' وحدة';window.__mfile=b.length;
+      if(navigator.canShare&&navigator.canShare({files:[f]})){$('#mShare').innerHTML='<button class="go warnb" id="mSh">مشاركة الملف</button>';$('#mSh').onclick=()=>navigator.share({files:[f],title:'ZIZO'}).catch(()=>{});}
+      const h=ls.get('zh',[]);h.unshift({t:opt.title,m:res.filter(Boolean).map(u=>'## '+(u.en||u.ar)+'\n'+u.sections.map(s=>'- '+(s.en||[]).concat(s.ar||[]).join(' / ')).join('\n')).join('\n\n'),d:Date.now()});ls.set('zh',h.slice(0,30));
+    }catch(e){showErr('معرفتش أجهز الملف: '+(e.message||'')+' (محتاج إنترنت أول مرة).',()=>dl.click());}
+    dl.textContent=old;dl.disabled=false;};
+  let fatal='';
+  const pass=async list=>{let next=0;state.forEach((x,i)=>{if(list.includes(i)&&x===3){state[i]=0;doneN--;}});bar();
+    const worker=async()=>{for(;;){if(stop||fatal)return;const q=next++;if(q>=list.length)return;const i=list[q];state[i]=1;setR(i,'run','شغال...');
+      try{const fl=await jobs[i].get();const j=await askJ(SYS_MEMO,fl,jobs[i].prompt);
+        if(okUnit(j)){res[i]=pickUnit(j);setR(i,'ok',(res[i].en||res[i].ar||'تم'));}else setR(i,'skip','متخطي (مفيهوش محتوى)');
+        state[i]=2;doneN++;bar();dl.disabled=!res.some(Boolean);}
+      catch(e){state[i]=3;setR(i,'bad','فشل: '+(e.message||'').slice(0,60));doneN++;bar();if(stopErr(e.message)){fatal=e.message;}}}};
+    await Promise.all(Array.from({length:opt.pool||2},worker));
+    const bad=state.map((s,i)=>s===3?i:-1).filter(i=>i>=0),unrun=state.filter(s=>s===0).length;
+    $('#mStop').hidden=true;
+    $('#mSt').textContent=(fatal?fatal+' ':'')+(stop?'اتوقفت. ':'')+'خلصت '+res.filter(Boolean).length+' وحدة جاهزة'+(bad.length?'، و '+bad.length+' فشلت':'')+(unrun?'، و '+unrun+' ما اتعملوش':'')+'.';
+    if(res.some(Boolean)){dl.disabled=false;if(!pass.t){pass.t=1;addXP(20,'gen');toast('المذكرة جاهزة للتحميل');}}
+    const old=$('#mRetry');if(old)old.remove();
+    if(bad.length&&!fatal&&!stop){const rb=document.createElement('button');rb.id='mRetry';rb.className='go warnb';rb.textContent='أعد المحاولة للوحدات اللي فشلت';rb.onclick=()=>{rb.remove();pass(bad);};$('#mShare').after(rb);}};
+  await pass(jobs.map((j,i)=>i));
+}
+// ---------- memo maker from a book
+async function bookAtoms(fl,start,end){const atoms=[];let g=0;
+  if(!window.PDFLib)await loadJs('https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js');pdfLib=window.PDFLib;
+  for(const f of fl){
+    if(f.text!==undefined){const t=f.text;for(let i=0;i<t.length;i+=7000)atoms.push({t:'txt',text:t.slice(i,i+7000)});}
+    else if(f.mime&&/pdf/i.test(f.mime)){const bin=Uint8Array.from(atob(f.data),c=>c.charCodeAt(0));const doc=await pdfLib.PDFDocument.load(bin,{ignoreEncryption:true});const n=doc.getPageCount();for(let i=0;i<n;i++)atoms.push({t:'pdf',doc,i});}
+    else atoms.push({t:'img',f});}
+  return atoms.map((a,k)=>({...a,n:k+1})).filter(a=>a.n>=start&&a.n<=end);}
+async function atomParts(chunk){const out=[];let k=0;
+  while(k<chunk.length){const a=chunk[k];
+    if(a.t==='pdf'){const idx=[];let j=k;while(j<chunk.length&&chunk[j].t==='pdf'&&chunk[j].doc===a.doc){idx.push(chunk[j].i);j++;}
+      const dst=await pdfLib.PDFDocument.create();(await dst.copyPages(a.doc,idx)).forEach(p=>dst.addPage(p));const bytes=await dst.save();let bs='';for(let i=0;i<bytes.length;i+=8192)bs+=String.fromCharCode.apply(null,bytes.subarray(i,i+8192));
+      out.push({mime:'application/pdf',data:btoa(bs)});k=j;}
+    else if(a.t==='img'){out.push(a.f);k++;}else{out.push({text:a.text});k++;}}
+  return out;}
+V.memo=()=>{app.innerHTML=hint('مذكرة من كتاب','ارفع الكتاب (PDF أو صور) وهطلعلك مذكرة PDF منظمة: كل وحدة فيها شرح إنجليزي + شرح بالمصري، مربعات النقاط المهمة، مصطلحات، خلاصة وأسئلة. الملف صغير.')+`<div class="card">${upBtn('f8','ارفع الكتاب (PDF أو صور)')}
+ <div class="row"><div><label>من صفحة/صورة</label><input id="mFrom" type="number" inputmode="numeric" value="1" min="1"></div><div><label>إلى</label><input id="mTo" type="number" inputmode="numeric" placeholder="الآخر"></div></div>
+ <label>تفصيل المذكرة</label><select id="mDet"><option value="12">مختصرة (وحدة لكل 12 صفحة)</option><option value="8" selected>متوسطة (وحدة لكل 8 صفحات)</option><option value="5">مفصلة (وحدة لكل 5 صفحات)</option></select>
+ <label>عنوان المذكرة (اختياري)</label><input id="mTitle" type="text" placeholder="مثال: Clinical Obstetric Nursing">
+ <button class="go" id="mGo">ابدأ المذكرة</button>
+ <p class="sm">كل وحدة بتاخد طلب من حصتك اليومية (40 طلب)، ومعاك حد أقصى 12 وحدة في المرة. لو الكتاب أطول، كمل بعدها من آخر صفحة وقفت عندها. بتقدر تحمل الجزء الجاهز في أي وقت.</p></div>`+pipeUI();bindUp();
+ $('#mGo').onclick=async()=>{showErr('');const fl=files.f8||[];if(!fl.length)return showErr('ارفع الكتاب الأول.');
+  try{busy(true,'بقرأ الكتاب وبقسمه...');const from=Math.max(1,+$('#mFrom').value||1),to=+$('#mTo').value||99999,per=+$('#mDet').value;
+   const all=await bookAtoms(fl,from,to);busy(false);if(!all.length)return showErr('الصفحات اللي كتبتها مش في الكتاب.');
+   const chunks=[];for(let i=0;i<all.length;i+=per)chunks.push(all.slice(i,i+per));
+   const MAXU=12;const run=chunks.slice(0,MAXU);const lastN=run[run.length-1].slice(-1)[0].n;
+   $('#mGo').disabled=true;$('#mGo').textContent='شغال...';
+   const title=$('#mTitle').value.trim()||(fl[0]&&fl[0].name)||'Study Memo';
+   const jobs=run.map((c,k)=>({label:'الوحدة '+(k+1)+' · صفحات '+c[0].n+'-'+c[c.length-1].n,get:()=>atomParts(c),
+    prompt:'حوّل الجزء المرفق (صفحات '+c[0].n+' إلى '+c[c.length-1].n+') لوحدة في مذكرة مذاكرة. ارجع JSON بالشكل ده بالظبط:\n'+UNIT_SCHEMA+'\n\n'+UNIT_RULES}));
+   $('#mInfo').textContent=chunks.length>MAXU?'الكتاب فيه '+chunks.length+' وحدة. هنعمل أول '+MAXU+' (لحد صفحة '+lastN+'). كمل بعدها من صفحة '+(lastN+1)+'.':'';
+   await runPipe({title,subtitle:'Study Memo  -  \u0645\u0630\u0643\u0631\u0629 \u0645\u0630\u0627\u0643\u0631\u0629',kind:'memo',jobs,pool:2});
+  }catch(e){busy(false);showErr(e.message||'حصل خطأ. جرب تاني.');}finally{const b=$('#mGo');if(b){b.disabled=false;b.textContent='ابدأ مذكرة جديدة';}}};};
+// ---------- lecture audio to memo
+const aBuf=f=>f.arrayBuffer();
+function wavB64(ch,sr){const n=ch.length,b=new ArrayBuffer(44+n*2),v=new DataView(b);const w=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i));};
+  w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);
+  for(let i=0;i<n;i++){const s=Math.max(-1,Math.min(1,ch[i]));v.setInt16(44+i*2,s<0?s*32768:s*32767,true);}
+  const u=new Uint8Array(b);let bs='';for(let i=0;i<u.length;i+=8192)bs+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(bs);}
+async function audioSegments(file,segSec){
+  const t=(file.type||'').toLowerCase(),nm=(file.name||'').toLowerCase();
+  const native=/mpeg|mp3|wav|ogg|flac/.test(t)||/\.(mp3|wav|ogg|opus|flac)$/.test(nm);
+  if(native&&file.size<=8e6){const mime=/wav/.test(t+nm)?'audio/wav':/flac/.test(t+nm)?'audio/flac':/ogg|opus/.test(t+nm)?'audio/ogg':'audio/mp3';return[{label:'التسجيل كله',min:'',get:async()=>[{mime,data:await b64(file)}]}];}
+  if(file.size>70e6)throw new Error('الملف كبير قوي ('+Math.round(file.size/1e6)+' ميجا). قصّه لمحاضرة أقصر من ساعة.');
+  const AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw new Error('المتصفح مش بيدعم فك الصوت. جرب Chrome.');
+  const ctx=new AC({sampleRate:16000});let buf;
+  try{buf=await ctx.decodeAudioData(await aBuf(file));}catch(e){throw new Error('معرفتش أفك الملف ده. جرب mp3 أو m4a أو تسجيل واتساب.');}
+  if(buf.duration>3900)throw new Error('التسجيل أطول من ساعة. قصّه على أجزاء أقصر.');
+  const sr=buf.sampleRate,n=buf.length,mono=new Float32Array(n);for(let c=0;c<buf.numberOfChannels;c++){const d=buf.getChannelData(c);for(let i=0;i<n;i++)mono[i]+=d[i]/buf.numberOfChannels;}
+  try{ctx.close();}catch(e){}
+  const seg=Math.round(segSec*sr),out=[];for(let s=0,k=0;s<n;s+=seg,k++){const e=Math.min(n,s+seg);if(e-s<sr*5&&out.length)break;
+    out.push({label:'الدقيقة '+Math.floor(s/sr/60)+' إلى '+Math.ceil(e/sr/60),min:Math.floor(s/sr/60),get:async()=>[{mime:'audio/wav',data:wavB64(mono.subarray(s,e),sr)}]});}
+  return out;}
+V.lec=()=>{app.innerHTML=hint('محاضرة لمذكرة','ارفع تسجيل المحاضرة (ملف صوت أو voice note) أو سجّل بالمايك، وهطلعلك مذكرة PDF منظمة بنفس شكل المذكرات، من اللي اتقال في التسجيل بس.')+`<div class="card">
+ <button class="up ${(files.f9||[]).length?'has':''}" id="aPick">${ic('up')}<b>ارفع ملف صوت</b><span id="aN">${(files.f9||[]).length?'جاهز ✓':''}</span></button><input type="file" id="aIn" accept="audio/*,.m4a,.mp3,.ogg,.opus,.wav,.aac,.amr,.webm" hidden>
+ <button class="up" id="aRec">${ic('mic')}<b>سجّل بالمايك</b><span id="aT"></span></button>
+ <label>عنوان المذكرة (اختياري)</label><input id="lTitle" type="text" placeholder="مثال: محاضرة الجهاز الدوري">
+ <button class="go" id="lGo">اعمل المذكرة</button>
+ <p class="sm">التسجيل بيتقسم أجزاء كل 4 دقايق، وكل جزء بياخد طلب من حصتك اليومية. أفضل أقصى حد 45 دقيقة. صوت واضح بيدي مذكرة أحسن.</p></div>`+pipeUI();files.f9=files.f9||[];
+ $('#aPick').onclick=()=>$('#aIn').click();$('#aIn').onchange=()=>{const f=$('#aIn').files[0];if(f){files.f9=[f];$('#aN').textContent=f.name.slice(0,22)+' ✓';$('#aPick').classList.add('has');}};
+ let mr=null,chunks=[],tm=null,t0=0;
+ $('#aRec').onclick=async()=>{if(mr){mr.stop();return;}
+  try{const st=await navigator.mediaDevices.getUserMedia({audio:true});chunks=[];mr=new MediaRecorder(st);mr.ondataavailable=e=>chunks.push(e.data);
+   mr.onstop=()=>{st.getTracks().forEach(t=>t.stop());clearInterval(tm);const bl=new Blob(chunks,{type:mr.mimeType||'audio/webm'});files.f9=[new File([bl],'recording',{type:bl.type})];mr=null;$('#aT').textContent='';$('#aRec').classList.remove('rec');$('#aRec b').textContent='سجّل بالمايك';$('#aN').textContent='تسجيلك جاهز ✓';$('#aPick').classList.add('has');};
+   mr.start();t0=Date.now();$('#aRec').classList.add('rec');$('#aRec b').textContent='اضغط للإيقاف';tm=setInterval(()=>{const s=Math.round((Date.now()-t0)/1000);$('#aT').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');},500);
+  }catch(e){showErr('محتاج تسمح للمتصفح بالمايك.');}};
+ $('#lGo').onclick=async()=>{showErr('');const f=(files.f9||[])[0];if(!f)return showErr('ارفع ملف صوت أو سجّل الأول.');
+  try{$('#lGo').disabled=true;busy(true,'بجهز الصوت...');const segs=await audioSegments(f,240);busy(false);
+   const MAXU=12;const run=segs.slice(0,MAXU);const title=$('#lTitle').value.trim()||'Lecture Memo';
+   const jobs=run.map((s,k)=>({label:'الجزء '+(k+1)+' · '+s.label,get:s.get,
+    prompt:'ده جزء '+(k+1)+' من '+segs.length+' من تسجيل محاضرة ('+s.label+'). حوّل اللي اتقال في التسجيل لوحدة في مذكرة مذاكرة. اعتمد على الكلام اللي في التسجيل بس. ارجع JSON بالشكل ده بالظبط:\n'+UNIT_SCHEMA+'\n\n'+UNIT_RULES.replace('من المصدر المرفق فقط','من التسجيل المرفق فقط')}));
+   $('#mInfo').textContent=segs.length>MAXU?'التسجيل فيه '+segs.length+' جزء. هنعمل أول '+MAXU+' بس (حوالي '+MAXU*4+' دقيقة). قصّ الباقي وارفعه تاني.':'';
+   await runPipe({title,subtitle:'Lecture Memo  -  \u0645\u0630\u0643\u0631\u0629 \u0645\u062D\u0627\u0636\u0631\u0629',kind:'lecture',jobs,pool:2});
+  }catch(e){busy(false);showErr(e.message||'حصل خطأ. جرب تاني.');}finally{$('#lGo').disabled=false;}};};
+
+// ---------- patient case simulator
+const SIM_SYS=BASE+' بتبني محاكي حالات مرضى تعليمي لطلاب التمريض: حالة واقعية، قرارات متتابعة، المريض بيتحسن أو بيسوء حسب القرار. التصرفات حسب الممارسة التمريضية القياسية المعروفة. بترجع JSON فقط.';
+const SIM_SCHEMA='{"title":"عنوان قصير للحالة","patient":"وصف المريض (سن، جنس، شكوى)","setting":"مكان الحالة","vitals":{"hr":110,"bp":"90/60","rr":24,"spo2":92,"temp":38.5},"story":"مقدمة الحالة في 2 إلى 4 جمل","steps":[{"situation":"وضع المريض دلوقتي (الخطوة الأولى = المقدمة)","situation_bad":"لو القرار اللي قبله كان ضعيف: المريض بقى أسوأ كده (الخطوة الأولى سيبه فاضي)","q":"تعمل إيه الأول؟","options":[{"t":"التصرف","quality":2,"result":"اللي حصل للمريض بعد التصرف ده في جملتين","vitals":{"hr":100,"bp":"100/65","rr":22,"spo2":95,"temp":38.2},"why":"ليه التصرف ده صح أو غلط"}]}],"ideal":["الترتيب الصح للتصرفات بالتفصيل"],"lesson":["أهم 3 دروس"]}';
+const VS=[['hr','النبض','/د'],['bp','الضغط',''],['rr','التنفس','/د'],['spo2','الأكسجين','%'],['temp','الحرارة','°']];
+function vWarn(k,v){const n=parseFloat(v);if(k==='hr')return n>100||n<60;if(k==='rr')return n>20||n<12;if(k==='spo2')return n<94;if(k==='temp')return n>=38||n<36;if(k==='bp'){const s=parseInt(String(v).split('/')[0]);return s<100||s>=160;}return false;}
+const vitHTML=v=>`<div class="vits">${VS.map(a=>`<div class="vt ${vWarn(a[0],(v||{})[a[0]])?'w':''}"><small>${a[1]}</small><b dir="ltr">${esc((v||{})[a[0]]??'-')}</b><i>${a[2]}</i></div>`).join('')}</div>`;
+const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
+V.sim=()=>{app.innerHTML=hint('محاكي الحالات','مريض افتراضي: بتاخد قرار في كل خطوة، وحالته بتتغير حسب قرارك. في الآخر تقييم وتصحيح مفصل. للتدريب بس.')+`<div class="card">
+ <label>التخصص</label><select id="sSp"><option>باطنة وجراحة</option><option>طوارئ وعناية مركزة</option><option>نساء وتوليد</option><option>أطفال</option><option>صحة نفسية</option><option>تمريض مجتمع</option></select>
+ <label>موضوع الحالة (اختياري)</label><input id="sTp" type="text" placeholder="مثال: DKA، تسمم الحمل، جلطة، ربو">
+ <label>المستوى</label><select id="sLv"><option>سهل</option><option selected>متوسط</option><option>صعب</option></select>
+ ${upBtn('f7','ارفع كتابك عشان الحالة تطلع منه (اختياري)')}
+ <button class="go" id="sGo">ابدأ حالة جديدة</button></div><div id="sim"></div><div id="err" class="err" hidden></div>`;bindUp();
+ $('#sGo').onclick=async()=>{showErr('');const p=`اعمل حالة مريض تعليمية للمحاكاة. التخصص: ${$('#sSp').value}. ${$('#sTp').value.trim()?'الموضوع: '+$('#sTp').value.trim()+'. ':''}المستوى: ${$('#sLv').value}.${(files.f7||[]).length?' استخدم المرفق كمصدر للحالة والتصرفات (ماتخرجش عنه).':''}\nارجع JSON بالشكل ده:\n${SIM_SCHEMA}\n\nقواعد:\n1) من 5 إلى 6 خطوات، وكل خطوة 4 اختيارات: واحد quality=2 (الأفضل)، واحد quality=1 (مقبول لكن مش الأولوية)، واتنين quality=0 (غلط أو خطر). عشوائي ترتيبهم.\n2) result بيوصف حالة المريض بعد القرار (يتحسن لو 2، ثابت لو 1، يسوء لو 0)، و vitals بتتغير بشكل واقعي وبنفس الشكل.\n3) situation من الخطوة التانية فما فوق بتوصف المريض بعد القرار الجيد، و situation_bad بتوصفه بعد القرار الضعيف.\n4) التصرفات حسب أولويات التمريض القياسية (ABC، السلامة، التقييم قبل التدخل...). ماتحطش جرعات محددة إلا لو معروفة ومتفق عليها.\n5) اللغة: مصري مبسط مع المصطلحات الطبية بالإنجليزي. الرد JSON فقط.`;
+  const go=async()=>{showErr('');$('#sGo').disabled=true;busy(true,'بجهز المريض...');
+   try{const j=await askJ(SIM_SYS,files.f7||[],p);if(!j||!Array.isArray(j.steps)||j.steps.length<2||!j.steps.every(s=>Array.isArray(s.options)&&s.options.length>1))throw new Error('الحالة مجتش كاملة. جرب تاني.');busy(false);simPlay(j);addXP(5);}
+   catch(e){busy(false);showErr(e.name==='SyntaxError'?'الحالة مجتش بالشكل المطلوب. جرب تاني.':e.message,go);}finally{$('#sGo').disabled=false;}};go();};};
+function simPlay(c){const el=$('#sim');let i=0,cond=50,prevQ=2,vit=c.vitals||{},picks=[];const total=c.steps.length;
+  const gauge=()=>`<div class="cond"><span>حالة المريض</span><div class="cbar"><i style="width:${cond}%;background:${cond>=65?'#14b87a':cond>=35?'#f2b134':'#e5484d'}"></i></div><b>${cond>=65?'مستقرة':cond>=35?'محتاجة انتباه':'متدهورة'}</b></div>`;
+  const draw=()=>{if(i>=total)return fin();const s=c.steps[i];const sit=i===0?(c.story||s.situation):(prevQ>=1?s.situation:(s.situation_bad||s.situation));const opts=shuf(s.options.map((o,k)=>({...o,k})));
+   el.innerHTML=`<div class="card sim"><div class="shd"><b dir="auto">${esc(c.title||'حالة')}</b><small>${esc(c.setting||'')}</small></div><p class="pat" dir="auto">${esc(c.patient||'')}</p>${gauge()}${vitHTML(vit)}
+    <div class="prog"><i style="width:${i/total*100}%"></i></div><p class="cnt">قرار ${i+1} من ${total}</p><p class="sit" dir="auto">${esc(sit||'')}</p><h3 dir="auto">${esc(s.q||'تعمل إيه الأول؟')}</h3>
+    ${opts.map((o,n)=>`<button class="opt" data-n="${n}" dir="auto">${esc(o.t)}</button>`).join('')}<div id="sfb"></div></div>`;
+   $$('#sim .opt').forEach(b=>b.onclick=()=>{const o=opts[+b.dataset.n];$$('#sim .opt').forEach(x=>{x.disabled=true;const oo=opts[+x.dataset.n];if(oo.quality===2)x.classList.add('ok');});
+    const q=Math.max(0,Math.min(2,+o.quality||0));if(q<2)b.classList.add(q===1?'mid':'no');else b.classList.add('pick');
+    picks.push({step:s,opt:o,q,best:s.options.find(x=>+x.quality===2)||o});cond=Math.max(0,Math.min(100,cond+(q===2?18:q===1?0:-22)));prevQ=q;vit=o.vitals||vit;
+    $('#sfb').innerHTML=`<div class="fb ${q===2?'g':q===1?'m':'r'}"><b>${q===2?'قرار ممتاز':q===1?'مقبول بس مش الأولوية':'قرار غلط أو خطر'}</b><p dir="auto">${esc(o.result||'')}</p><small dir="auto">${esc(o.why||'')}</small></div>${vitHTML(vit)}<button class="go" id="snx">${i+1<total?'الخطوة الجاية':'التقييم النهائي'}</button>`;
+    $('#snx').onclick=()=>{i++;draw();};$('#snx').scrollIntoView({behavior:'smooth',block:'center'});});
+   el.scrollIntoView({behavior:'smooth'});};
+  const fin=()=>{const sc=picks.reduce((n,p)=>n+p.q,0),pc=Math.round(sc/(2*total)*100);addXP(Math.round(pc/4));
+   el.innerHTML=`<div class="card sim fin"><div class="big">${pc}%</div><p>${pc>=85?'أداء ممتاز يا دكتور':pc>=60?'كويس، راجع الأخطاء':'محتاج مراجعة، شوف التصحيح'}</p>${gauge()}</div>
+    <div class="card sim"><h3>تصحيح القرارات</h3>${picks.map((p,n)=>`<div class="rv ${p.q===2?'g':p.q===1?'m':'r'}"><b>${n+1}. ${esc(p.step.q||'')}</b><p dir="auto">اخترت: ${esc(p.opt.t)}</p>${p.q<2?`<p dir="auto" class="bst">الأفضل: ${esc(p.best.t)}</p>`:''}<small dir="auto">${esc(p.q<2?(p.best.why||p.opt.why||''):(p.opt.why||''))}</small></div>`).join('')}</div>
+    ${(c.ideal||[]).length?`<div class="card sim"><h3>الترتيب الصح للتصرفات</h3><ol>${c.ideal.map(x=>`<li dir="auto">${esc(x)}</li>`).join('')}</ol></div>`:''}
+    ${(c.lesson||[]).length?`<div class="card sim"><h3>الدروس المستفادة</h3><ul>${c.lesson.map(x=>`<li dir="auto">${esc(x)}</li>`).join('')}</ul></div>`:''}
+    <button class="go" id="sagain">حالة جديدة</button>`;
+   const h=ls.get('zh',[]);h.unshift({t:'محاكي: '+(c.title||'حالة')+' ('+pc+'%)',m:'# '+(c.title||'')+'\n\n'+(c.patient||'')+'\n\nالنتيجة: '+pc+'%\n\n'+picks.map((p,n)=>(n+1)+'. '+(p.step.q||'')+'\n- اخترت: '+p.opt.t+'\n- الأفضل: '+p.best.t).join('\n\n'),d:Date.now()});ls.set('zh',h.slice(0,30));
+   $('#sagain').onclick=()=>{go('sim');};el.scrollIntoView({behavior:'smooth'});};
+  draw();}
 
 // ---------- optional signup (name, year, email) ----------
 function profPrompt(){if(!API||localStorage.zp==='1')return;const d=document.getElementById('dlgP');if(!d||d.open)return;document.querySelectorAll('dialog[open]').forEach(x=>{if(x!==d)x.close();});d.showModal();}
