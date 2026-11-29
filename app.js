@@ -1,4 +1,4 @@
-const VER=34;
+const VER=35;
 (async()=>{try{const j=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();
  if(j.v!==VER&&sessionStorage.zv!==String(j.v)){sessionStorage.zv=String(j.v);
   const rs=await navigator.serviceWorker?.getRegistrations?.()||[];await Promise.all(rs.map(r=>r.unregister()));
@@ -528,7 +528,7 @@ async function runPipe(opt){ // opt:{title,subtitle,kind,jobs:[{label,pages,get:
   let fatal='';
   const pass=async list=>{let next=0;fin=false;state.forEach((x,i)=>{if(list.includes(i)&&x===3){state[i]=0;doneN--;}});bar();
     const worker=async()=>{for(;;){if(stop||fatal)return;const q=next++;if(q>=list.length)return;const i=list[q];state[i]=1;setR(i,'run','شغال...');
-      try{const fl=await jobs[i].get();fr[i]=0;const ck=ckey('mu',jobs[i].prompt,fl);let j=cget(ck,1);if(j)setR(i,'run','من الذاكرة...');else{j=await askJ(SYS_MEMO,fl,jobs[i].prompt,n=>{fr[i]=Math.min(.95,1-Math.exp(-n/3500));bar();});if(okUnit(j))cset(ck,j,1);}
+      try{const fl=await jobs[i].get();fr[i]=0;const ck=jobs[i].key?jobs[i].key+':'+fpr(jobs[i].prompt):ckey('mu',jobs[i].prompt,fl);let j=cget(ck,1);if(j)setR(i,'run','من الذاكرة...');else{j=await askJ(SYS_MEMO,fl,jobs[i].prompt,n=>{fr[i]=Math.min(.95,1-Math.exp(-n/3500));bar();});if(okUnit(j))cset(ck,j,1);}
         if(okUnit(j)){res[i]=pickUnit(j);setR(i,'ok',(res[i].en||res[i].ar||'تم'));}else setR(i,'skip','متخطي (مفيهوش محتوى)');
         state[i]=2;doneN++;bar();dl.disabled=!res.some(Boolean);}
       catch(e){state[i]=3;setR(i,'bad','فشل: '+(e.message||'').slice(0,60));doneN++;bar();if(stopErr(e.message)){fatal=e.message;}}}};
@@ -572,7 +572,7 @@ V.memo=()=>{app.innerHTML=hint('مذكرة من كتاب','ارفع الكتاب
    const MAXU=12;const run=chunks.slice(0,MAXU);const lastN=run[run.length-1].slice(-1)[0].n;
    $('#mGo').disabled=true;$('#mGo').textContent='شغال...';
    const title=$('#mTitle').value.trim()||(fl[0]&&fl[0].name)||'Study Memo';
-   const jobs=run.map((c,k)=>({label:'الوحدة '+(k+1)+' · صفحات '+c[0].n+'-'+c[c.length-1].n,get:()=>atomParts(c),
+   const jobs=run.map((c,k)=>({label:'الوحدة '+(k+1)+' · صفحات '+c[0].n+'-'+c[c.length-1].n,get:()=>atomParts(c),key:'mu:'+fl.map(f=>fpr(f.text!==undefined?f.text:f.data)).join('.')+':'+c[0].n+'-'+c[c.length-1].n+':'+per,
     prompt:'حوّل الجزء المرفق (صفحات '+c[0].n+' إلى '+c[c.length-1].n+') لوحدة في مذكرة مذاكرة. ارجع JSON بالشكل ده بالظبط:\n'+UNIT_SCHEMA+'\n\n'+UNIT_RULES}));
    $('#mInfo').textContent=chunks.length>MAXU?'الكتاب فيه '+chunks.length+' وحدة. هنعمل أول '+MAXU+' (لحد صفحة '+lastN+'). كمل بعدها من صفحة '+(lastN+1)+'.':'';
    await runPipe({title,subtitle:['Study Memo','\u0645\u0630\u0643\u0631\u0629 \u0645\u0630\u0627\u0643\u0631\u0629'],kind:'memo',jobs,pool:2});
@@ -613,9 +613,9 @@ V.lec=()=>{app.innerHTML=hint('محاضرة لمذكرة','ارفع تسجيل �
  $('#lGo').onclick=async()=>{showErr('');const f=(files.f9||[])[0];if(!f)return showErr('ارفع ملف صوت أو سجّل الأول.');
   try{$('#lGo').disabled=true;busy(true,'بجهز الصوت...');const segs=await audioSegments(f,300);busy(false);
    const MAXU=12;const run=segs.slice(0,MAXU);const title=$('#lTitle').value.trim()||'Lecture Memo';
-   const jobs=run.map((s,k)=>({label:'الجزء '+(k+1)+' · '+s.label,get:s.get,
+   const jobs=run.map((s,k)=>({label:'الجزء '+(k+1)+' · '+s.label,get:s.get,key:'lu:'+f.size+':'+(f.name||'rec')+':'+(f.lastModified||0)+':'+s.label,
     prompt:'ده جزء '+(k+1)+' من '+segs.length+' من تسجيل محاضرة ('+s.label+'). حوّل اللي اتقال في التسجيل لوحدة في مذكرة مذاكرة. اعتمد على الكلام اللي في التسجيل بس. ارجع JSON بالشكل ده بالظبط:\n'+UNIT_SCHEMA+'\n\n'+UNIT_RULES.replace('من المصدر المرفق فقط','من التسجيل المرفق فقط')}));
-   $('#mInfo').textContent=segs.length>MAXU?'التسجيل فيه '+segs.length+' جزء. هنعمل أول '+MAXU+' بس (حوالي '+MAXU*4+' دقيقة). قصّ الباقي وارفعه تاني.':'';
+   $('#mInfo').textContent=segs.length>MAXU?'التسجيل فيه '+segs.length+' جزء. هنعمل أول '+MAXU+' بس (حوالي '+MAXU*5+' دقيقة). قصّ الباقي وارفعه تاني.':'';
    await runPipe({title,subtitle:['Lecture Memo','\u0645\u0630\u0643\u0631\u0629 \u0645\u062D\u0627\u0636\u0631\u0629'],kind:'lecture',jobs,pool:2});
   }catch(e){busy(false);showErr(e.message||'حصل خطأ. جرب تاني.');}finally{$('#lGo').disabled=false;}};};
 
