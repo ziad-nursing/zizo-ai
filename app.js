@@ -139,11 +139,47 @@ V.home=()=>{const s=stats();
   $$('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));$('#keyGo').onclick=()=>$('#btnSet').click();};
 // generic output
 let last={md:'',title:''};
-function outBlock(){return `<section class="out" id="out" hidden><div class="outbar"><b id="outTitle"></b><span><button class="chip" id="bSpeak">${ic('speak')} اسمع</button><button class="chip" id="bCopy">نسخ</button><button class="chip" id="bPdf">PDF</button></span></div><div id="outBody" class="md"></div></section><div id="err" class="err" hidden></div>`;}
+// ---------- listen (Gemini TTS, fallback browser voice)
+const Aud=(()=>{let tok=0,el=null,paused=false,mode='',cache={};
+  const $s=t=>{const e=$('#pSt');if(e)e.textContent=t||'';};
+  const ui=on=>{const c=$('#pCtl');if(c)c.hidden=!on;const b=$('#pPlay');if(b)b.hidden=on;const p=$('#pPause');if(p)p.textContent='⏸ إيقاف مؤقت';};
+  const clean=t=>t.replace(/```[\s\S]*?```/g,' ').replace(/[#*`>|_~]/g,' ').replace(/^\s*[-•]\s+/gm,'').replace(/\n{2,}/g,'. ').replace(/\s+/g,' ').trim();
+  const split=t=>{const out=[];let cur='';for(const sn of t.split(/(?<=[.!؟?!۔\n])\s+/)){if((cur+' '+sn).length>700&&cur){out.push(cur);cur=sn;}else cur=cur?cur+' '+sn:sn;}if(cur)out.push(cur);return out.flatMap(x=>{const r=[];while(x.length>900){r.push(x.slice(0,900));x=x.slice(900);}r.push(x);return r;});};
+  function wav(b64,mime){const bin=atob(b64),n=bin.length,u=new Uint8Array(n);for(let i=0;i<n;i++)u[i]=bin.charCodeAt(i);
+    if(/wav/i.test(mime||'')||(u[0]===82&&u[1]===73&&u[2]===70))return new Blob([u],{type:'audio/wav'});
+    const rate=+((/rate=(\d+)/.exec(mime||''))||[0,24000])[1],h=new DataView(new ArrayBuffer(44));const w=(o,t)=>[...t].forEach((c,i)=>h.setUint8(o+i,c.charCodeAt(0)));
+    w(0,'RIFF');h.setUint32(4,36+n,true);w(8,'WAVE');w(12,'fmt ');h.setUint32(16,16,true);h.setUint16(20,1,true);h.setUint16(22,1,true);h.setUint32(24,rate,true);h.setUint32(28,rate*2,true);h.setUint16(32,2,true);h.setUint16(34,16,true);w(36,'data');h.setUint32(40,n,true);
+    return new Blob([h,u],{type:'audio/wav'});}
+  async function gem(text,key){
+    const H={'Content-Type':'application/json','x-goog-api-key':key};
+    for(const m of ['gemini-3.8-flash-tts','gemini-3.8-flash-lite-tts']){
+      try{let r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`,{method:'POST',headers:H,body:JSON.stringify({contents:[{parts:[{text}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:'Kore'}}}}})});
+        if(r.ok){const j=await r.json();const pt=((((j.candidates||[])[0]||{}).content||{}).parts||[]).find(x=>x.inlineData||x.inline_data);const d=pt&&(pt.inlineData||pt.inline_data);if(d&&d.data)return wav(d.data,d.mimeType||d.mime_type);}
+        r=await fetch('https://generativelanguage.googleapis.com/v1beta/interactions',{method:'POST',headers:H,body:JSON.stringify({model:m,input:[{type:'user_input',content:[{type:'text',text}]}],response_format:{type:'audio'},generation_config:{speech_config:[{voice:'Kore'}]}})});
+        if(r.ok){const j=await r.json();let d=null;(function f(o){if(d||!o||typeof o!=='object')return;if(typeof o.data==='string'&&o.data.length>200&&(o.type==='audio'||/audio/.test(o.mime_type||'')))d=o;else Object.values(o).forEach(f);})(j);if(d)return wav(d.data,d.mime_type);}
+      }catch(e){}}
+    return null;}
+  const lang=t=>/[\u0600-\u06FF]/.test(t)?'ar-EG':'en-US';
+  function say(text,my){return new Promise(ok=>{const u=new SpeechSynthesisUtterance(text);u.lang=lang(text);u.rate=.95;u.onend=ok;u.onerror=ok;speechSynthesis.speak(u);});}
+  async function run(chunks,from){const my=++tok;mode=$('#pSt')&&cache.k?'':'';let useGem=!!cfg().key;let nxt=null;
+    const get=i=>cache[i]||(cache[i]=gem(chunks[i],cfg().key));
+    for(let i=from;i<chunks.length;i++){if(my!==tok)return;
+      $s('جاري التشغيل '+(i+1)+' من '+chunks.length+(useGem?' (صوت Gemini)':' (صوت الجهاز)'));
+      if(useGem){const blob=await get(i);if(my!==tok)return;
+        if(i+1<chunks.length)get(i+1);
+        if(blob){const url=URL.createObjectURL(blob);el=new Audio(url);mode='gem';
+          await new Promise(ok=>{el.onended=ok;el.onerror=ok;el.play().catch(ok);});URL.revokeObjectURL(url);continue;}
+        useGem=false;toast('صوت Gemini مش متاح دلوقتي، هقرأ بصوت الجهاز.');$s('جاري التشغيل (صوت الجهاز)');}
+      mode='sys';await say(chunks[i],my);}
+    if(my===tok){ui(false);$s('خلص');}}
+  return{start(){const t=clean((last&&last.md)||'');if(!t)return;speechSynthesis.cancel();if(el)el.pause();cache={};paused=false;ui(true);run(split(t),0);},
+    pause(){if(mode==='gem'&&el){if(el.paused){el.play();paused=false;$('#pPause').textContent='⏸ إيقاف مؤقت';}else{el.pause();paused=true;$('#pPause').textContent='▶ كمّل';}}
+      else{if(speechSynthesis.paused){speechSynthesis.resume();$('#pPause').textContent='⏸ إيقاف مؤقت';}else{speechSynthesis.pause();$('#pPause').textContent='▶ كمّل';}}},
+    stop(){tok++;speechSynthesis.cancel();if(el){el.pause();el=null;}cache={};ui(false);$s('');}};})();
+function outBlock(){return `<section class="out" id="out" hidden><div class="outbar"><b id="outTitle"></b><span><button class="chip" id="bSpeak">${ic('speak')} اسمع</button><button class="chip" id="bCopy">نسخ</button><button class="chip" id="bPdf">PDF</button></span></div><div id="outBody" class="md"></div><div class="player"><button class="go" id="pPlay">🔊 استمع للشرح</button><div class="pctl" id="pCtl" hidden><button class="chip" id="pPause">⏸ إيقاف مؤقت</button><button class="chip" id="pStop">⏹ إنهاء</button></div><small id="pSt"></small></div></section><div id="err" class="err" hidden></div>`;}
 function bindOut(){$('#bCopy').onclick=async()=>{try{await navigator.clipboard.writeText(last.md);toast('تم النسخ');}catch(e){}};
   $('#bPdf').onclick=()=>print();
-  $('#bSpeak').onclick=()=>{if(speechSynthesis.speaking){speechSynthesis.cancel();return;}
-    const t=last.md.replace(/[#*|`>-]/g,' ');const u=new SpeechSynthesisUtterance(t.slice(0,3500));u.lang=/[\u0600-\u06FF]/.test(t)?'ar-EG':'en-US';u.rate=.95;speechSynthesis.speak(u);};}
+  $('#bSpeak').onclick=()=>Aud.start();$('#pPlay').onclick=()=>Aud.start();$('#pPause').onclick=()=>Aud.pause();$('#pStop').onclick=()=>Aud.stop();}
 function showOut(title,text,save=true){last={md:text,title};$('#outTitle').textContent=title;$('#outBody').innerHTML=md(text);$('#out').hidden=false;$('#out').scrollIntoView({behavior:'smooth'});
   if(save){const h=ls.get('zh',[]);h.unshift({t:title,m:text,d:Date.now()});ls.set('zh',h.slice(0,30));}}
 const showErr=m=>{const e=$('#err');e.textContent=m;e.hidden=!m;};

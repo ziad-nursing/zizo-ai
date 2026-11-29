@@ -85,3 +85,5 @@ menu{display:flex;gap:8px;padding:0;margin:14px 0 0}
 .keybtn{display:block;width:100%;margin:0 0 12px;padding:14px;border:0;border-radius:14px;background:linear-gradient(90deg,#14d1bd,#1d6aa5);color:#fff;font:700 16px inherit;font-family:inherit;cursor:pointer;box-shadow:0 6px 18px rgba(20,209,189,.35)}
 
 .pg{width:100%;margin:0 0 8px;padding:10px 12px;border:1px dashed #9db4cf;border-radius:12px;background:transparent;font:inherit;font-size:13px;color:inherit;text-align:right}
+
+.player{margin-top:14px;display:flex;flex-direction:column;gap:8px}.player .go{margin:0}.pctl{display:flex;gap:8px}.pctl .chip{flex:1;padding:12px;font-size:15px}.player small{opacity:.7}
