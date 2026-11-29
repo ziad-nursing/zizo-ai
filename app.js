@@ -35,9 +35,10 @@ $('#btnTheme').innerHTML=ic('moon');$('#btnSet').innerHTML=ic('gear');$('#logo')
 $('#btnTheme').onclick=()=>theme(!localStorage.zt);
 document.querySelector('.sp-logo').innerHTML=ic('heart');
 setTimeout(()=>{$('#splash').classList.add('hide');setTimeout(()=>$('#splash').remove(),500)},900);
-const cfg=()=>({key:localStorage.zk||'',model:localStorage.zm||'gemini-2.5-flash'});
+const MODELS=['gemini-3.8-flash','gemini-3.6-flash','gemini-3.5-flash-lite'];
+const cfg=()=>{let m=(localStorage.zm||'').trim();if(!/^gemini-(3\.[5-9]|[4-9])/.test(m))m=MODELS[0];return{key:localStorage.zk||'',model:m};};
 $('#btnSet').onclick=()=>{const c=cfg();$('#key').value=c.key;$('#model').value=c.model;$('#dlg').showModal();};
-$('#saveSet').onclick=()=>{localStorage.zk=$('#key').value.trim();localStorage.zm=$('#model').value.trim()||'gemini-2.5-flash';toast('تم الحفظ');};
+$('#saveSet').onclick=()=>{localStorage.zk=$('#key').value.trim();localStorage.zm=$('#model').value.trim()||MODELS[0];toast('تم الحفظ');};
 let dip;addEventListener('beforeinstallprompt',e=>{e.preventDefault();dip=e;$('#btnInstall').hidden=false;});
 $('#btnInstall').onclick=()=>{if(dip){dip.prompt();dip=null;$('#btnInstall').hidden=true;}};
 const busy=(on,t)=>{$('#busy').hidden=!on;if(t)$('#busyTxt').textContent=t;};
@@ -62,9 +63,10 @@ async function ask(system,ps,json){
   const payload={system_instruction:{parts:[{text:system}]},contents:[{role:'user',parts:ps}],generationConfig:gc};let r;
   if(!c.key){$('#key').value='';$('#model').value=c.model;$('#dlg').showModal();throw new Error('ضيف مفتاح Gemini الأول: الصقه في الخانة اللي فتحتلك واضغط حفظ، وبعدين جرب تاني.');}
   const call=m=>fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':c.key},body:JSON.stringify(payload)});
-  try{r=await call(c.model);if(r.status===404&&c.model!=='gemini-2.0-flash')r=await call('gemini-2.0-flash');}catch(e){throw new Error('مفيش اتصال بالإنترنت أو الخدمة مش متاحة. جرب تاني.');}
-  const j=await r.json().catch(()=>({}));
-  if(r.status===400||r.status===403)throw new Error('المفتاح مش مقبول. تأكد إنك نسخته كامل وبدون مسافات، وحطه تاني من زر مفتاح Gemini.');
+  let j={};const list=[c.model,...MODELS.filter(x=>x!==c.model)];
+  try{for(const m of list){r=await call(m);j=await r.clone().json().catch(()=>({}));const msg=((j.error||{}).message||'');
+    if(r.ok||!(r.status===404||r.status===503||/no longer available|not found|deprecated|not supported/i.test(msg)))break;}}catch(e){throw new Error('مفيش اتصال بالإنترنت أو الخدمة مش متاحة. جرب تاني.');}
+  if((r.status===400||r.status===403)&&/API key|api_key|permission/i.test((j.error||{}).message||''))throw new Error('المفتاح مش مقبول. تأكد إنك نسخته كامل وبدون مسافات، وحطه تاني من زر مفتاح Gemini.');
   if(r.status===429)throw new Error('وصلت للحد اليومي أو السريع للمفتاح. استنى دقيقة وجرب تاني.');
   if(!r.ok)throw new Error((j.error&&j.error.message)||'حصل خطأ من خدمة الذكاء الاصطناعي ('+r.status+'). لو الحد اليومي خلص جرب بعد شوية.');
   const t=(((j.candidates||[])[0]||{}).content||{}).parts;if(!t)throw new Error('الرد رجع فاضي. جرب تاني أو بملف أوضح.');
