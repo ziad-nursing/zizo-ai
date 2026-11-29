@@ -184,9 +184,44 @@ const Aud=(()=>{let tok=0,el=null,paused=false,mode='',cache={};
     pause(){if(mode==='gem'&&el){if(el.paused){el.play();paused=false;$('#pPause').textContent='⏸ إيقاف مؤقت';}else{el.pause();paused=true;$('#pPause').textContent='▶ كمّل';}}
       else{if(speechSynthesis.paused){speechSynthesis.resume();$('#pPause').textContent='⏸ إيقاف مؤقت';}else{speechSynthesis.pause();$('#pPause').textContent='▶ كمّل';}}},
     stop(){tok++;speechSynthesis.cancel();if(el){el.pause();el=null;}cache={};ui(false);$s('');}};})();
-function outBlock(){return `<section class="out" id="out" hidden><div class="outbar"><b id="outTitle"></b><span><button class="chip" id="bSpeak">${ic('speak')} اسمع</button><button class="chip" id="bCopy">نسخ</button><button class="chip" id="bPdf">تحميل PDF</button></span></div><div id="outBody" class="md"></div><div class="player"><button class="go" id="pPlay">🔊 استمع للشرح</button><div class="pctl" id="pCtl" hidden><button class="chip" id="pPause">⏸ إيقاف مؤقت</button><button class="chip" id="pStop">⏹ إنهاء</button></div><small id="pSt"></small></div></section><div id="err" class="err" hidden></div>`;}
+// ---------- direct PDF download (html2canvas + jsPDF)
+const LIBS=['https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js','https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js'];
+const loadJs=u=>new Promise((ok,no)=>{const e=document.createElement('script');e.src=u;e.onload=ok;e.onerror=()=>no(new Error('lib'));document.head.appendChild(e);});
+async function buildPDF(){
+  if(!window.html2canvas)await loadJs(LIBS[0]);if(!window.jspdf)await loadJs(LIBS[1]);
+  const src=document.querySelector('.sheetdoc')||$('#outBody');const W=794;
+  const wrap=document.createElement('div');wrap.className='out';wrap.style.cssText='position:fixed;left:-10000px;top:0;width:'+W+'px;background:#fff;padding:0;box-shadow:none;border-radius:0;color:#1a2540';
+  const cl=src.cloneNode(true);cl.style.cssText='box-shadow:none;border-radius:0;padding:26px 28px;width:'+W+'px;box-sizing:border-box;background:#fff;letter-spacing:0;color:#1a2540';
+  cl.querySelectorAll('*').forEach(x=>x.style.letterSpacing='0');wrap.appendChild(cl);document.body.appendChild(wrap);
+  try{
+    await new Promise(r=>setTimeout(r,150));
+    const cv=await html2canvas(cl,{scale:2,backgroundColor:'#ffffff',windowWidth:W,logging:false});
+    const base=cl.getBoundingClientRect().top,total=cl.offsetHeight;
+    const marks=[...cl.querySelectorAll('tr,.fi,.bx,h3,h1,h2')].map(e=>{const r=e.getBoundingClientRect();return{t:r.top-base,b:r.bottom-base,h:e.tagName==='H3'};});
+    const Hc=Math.floor(275*W/210);const sl=[];let y=0;
+    while(y<total-1){let end=Math.min(y+Hc,total);
+      if(end<total){const st=marks.filter(m=>m.t<end&&m.b>end&&m.t>y+Hc*.3).map(m=>m.t);if(st.length)end=Math.min(...st);
+        const hh=marks.find(m=>m.h&&m.b>end-70&&m.b<=end&&m.t>y+Hc*.3);if(hh)end=hh.t;}
+      sl.push([y,end]);y=end;}
+    const {jsPDF}=window.jspdf;const pdf=new jsPDF({unit:'mm',format:'a4',orientation:'p'});const k=210/W;
+    sl.forEach((r,i)=>{if(i)pdf.addPage();const h=Math.max(1,Math.round((r[1]-r[0])*2));const c=document.createElement('canvas');c.width=cv.width;c.height=h;
+      const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,h);g.drawImage(cv,0,Math.round(r[0]*2),cv.width,h,0,0,cv.width,h);
+      pdf.addImage(c.toDataURL('image/jpeg',.92),'JPEG',0,8,210,(r[1]-r[0])*k);
+      pdf.setFontSize(9);pdf.setTextColor(122,136,163);pdf.text('ZIZO AI  -  Page '+(i+1)+' / '+sl.length,105,291,{align:'center'});});
+    return {blob:pdf.output('blob'),pages:sl.length};
+  }finally{wrap.remove();}}
+async function savePDF(){
+  busy(true,'بجهز ملف الـ PDF...');
+  try{const {blob}=await buildPDF();const name='ZIZO-'+new Date().toISOString().slice(0,10)+'-'+Math.floor(Math.random()*900+100)+'.pdf';
+    window.__pdf=new File([blob],name,{type:'application/pdf'});
+    const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);
+    toast('تم تجهيز الـ PDF، شوفه في التحميلات');
+    const sh=$('#bShare');if(sh&&navigator.canShare&&navigator.canShare({files:[window.__pdf]}))sh.hidden=false;
+  }catch(e){showErr('معرفتش أجهز الـ PDF (محتاج إنترنت أول مرة). جرب تاني، أو اضغط زر المشاركة/الطباعة.',savePDF);const pr=$('#bPrint');if(pr)pr.hidden=false;}
+  finally{busy(false);}}
+function outBlock(){return `<section class="out" id="out" hidden><div class="outbar"><b id="outTitle"></b><span><button class="chip" id="bSpeak">${ic('speak')} اسمع</button><button class="chip" id="bCopy">نسخ</button><button class="chip" id="bPdf">تحميل PDF</button><button class="chip" id="bShare" hidden>مشاركة</button><button class="chip" id="bPrint" hidden>طباعة</button></span></div><div id="outBody" class="md"></div><div class="player"><button class="go" id="pPlay">🔊 استمع للشرح</button><div class="pctl" id="pCtl" hidden><button class="chip" id="pPause">⏸ إيقاف مؤقت</button><button class="chip" id="pStop">⏹ إنهاء</button></div><small id="pSt"></small></div></section><div id="err" class="err" hidden></div>`;}
 function bindOut(){$('#bCopy').onclick=async()=>{try{await navigator.clipboard.writeText(last.md);toast('تم النسخ');}catch(e){}};
-  $('#bPdf').onclick=()=>print();
+  $('#bPdf').onclick=()=>savePDF();$('#bShare').onclick=()=>{if(window.__pdf)navigator.share({files:[window.__pdf],title:'ZIZO AI'}).catch(()=>{});};$('#bPrint').onclick=()=>print();
   $('#bSpeak').onclick=()=>Aud.start();$('#pPlay').onclick=()=>Aud.start();$('#pPause').onclick=()=>Aud.pause();$('#pStop').onclick=()=>Aud.stop();}
 function showOut(title,text,save=true){last={md:text,title};$('#outTitle').textContent=title;$('#outBody').innerHTML=md(text);$('#out').hidden=false;$('#out').scrollIntoView({behavior:'smooth'});
   if(save){const h=ls.get('zh',[]);h.unshift({t:title,m:text,d:Date.now()});ls.set('zh',h.slice(0,30));}}
