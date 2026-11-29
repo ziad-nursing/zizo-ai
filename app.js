@@ -1,4 +1,4 @@
-const VER=20;
+const VER=21;
 (async()=>{try{const j=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();
  if(j.v!==VER&&sessionStorage.zv!==String(j.v)){sessionStorage.zv=String(j.v);
   const rs=await navigator.serviceWorker?.getRegistrations?.()||[];await Promise.all(rs.map(r=>r.unregister()));
@@ -42,11 +42,16 @@ document.querySelector('.sp-logo').innerHTML=ic('heart');
 setTimeout(()=>{$('#splash').classList.add('hide');setTimeout(()=>$('#splash').remove(),500)},900);
 const MODELS=['gemini-3.8-flash','gemini-3.6-flash','gemini-3.5-flash-lite'];
 const API='https://zizo-api.zizo-ai.workers.dev';
-const tok=()=>localStorage.zt||'';
-const via=()=>cfg().key?'key':(API&&tok()?'api':'');
+const dtok=()=>localStorage.zdt||'';
+const via=()=>cfg().key?'key':(API?'api':'');
+let _tp=null;
+function ensureTok(force){if(!force&&dtok())return Promise.resolve(dtok());if(_tp)return _tp;
+  _tp=fetch(API+'/anon',{method:'POST'}).then(async r=>{const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error((j.error&&j.error.message)||'مفيش اتصال بالسيرفر.');localStorage.zdt=j.token;ls.set('zq',{u:j.used,l:j.limit});return j.token;}).finally(()=>{_tp=null;});return _tp;}
 const gUrl=(m,stream)=>`https://generativelanguage.googleapis.com/v1beta/models/${m}:${stream?'streamGenerateContent?alt=sse':'generateContent'}`;
-function gFetch(m,stream,body,signal){const c=cfg();
-  if(via()==='api')return fetch(API+'/ai?model='+m+(stream?'&stream=1':''),{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok()},body,signal}).then(r=>{const u=r.headers.get('x-zizo-used'),l=r.headers.get('x-zizo-limit');if(u!=null){localStorage.zq=JSON.stringify({u:+u,l:+l});}if(r.status===401){localStorage.removeItem('zt');}return r;});
+async function gFetch(m,stream,body,signal){const c=cfg();
+  if(via()==='api'){const go=async()=>{const t=await ensureTok();return fetch(API+'/ai?model='+m+(stream?'&stream=1':''),{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+t},body,signal});};
+    let r=await go();if(r.status===401){localStorage.removeItem('zdt');await ensureTok(true);r=await go();}
+    const u=r.headers.get('x-zizo-used'),l=r.headers.get('x-zizo-limit');if(u!=null)ls.set('zq',{u:+u,l:+l});return r;}
   return fetch(gUrl(m,stream),{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':c.key},body,signal});}
 const cfg=()=>{let m=(localStorage.zm||'').trim();if(!/^gemini-(3\.[5-9]|[4-9])/.test(m))m=MODELS[0];return{key:localStorage.zk||'',model:m};};
 $('#btnSet').onclick=()=>{const c=cfg();$('#key').value=c.key;$('#model').value=c.model;$('#dlg').showModal();};
@@ -90,7 +95,7 @@ async function trimPdf(ps){
   return out;}
 async function ask(system,ps,json,onChunk){
   const c=cfg();
-  if(!via()){if(API){openAuth();throw new Error('سجّل دخول الأول (أو حط مفتاحك الخاص) وبعدين جرب تاني.');}$('#key').value='';$('#model').value=c.model;$('#dlg').showModal();throw new Error('ضيف مفتاح Gemini الأول: الصقه في الخانة اللي فتحتلك واضغط حفظ، وبعدين جرب تاني.');}
+  if(!via()){$('#key').value='';$('#model').value=c.model;$('#dlg').showModal();throw new Error('ضيف مفتاح Gemini الأول: الصقه في الخانة اللي فتحتلك واضغط حفظ، وبعدين جرب تاني.');}
   setStage('بجهز الملفات...');ps=await trimPdf(ps);
   const tot=ps.reduce((n,x)=>n+(x.inline_data?x.inline_data.data.length:0),0);
   if(tot>14e6)throw new Error('الملفات كبيرة قوي ('+Math.round(tot*.75/1e6)+' ميجا). اكتب أرقام الصفحات المطلوبة أو ارفع ملفات أصغر.');
@@ -117,7 +122,6 @@ async function ask(system,ps,json,onChunk){
   if(!r.ok){clearTimeout(tm);}
   if(!r.ok){const msg=((j.error||{}).message||'');
     if((r.status===400||r.status===403)&&/API key|api_key|permission/i.test(msg))throw new Error('المفتاح مش مقبول. تأكد إنك نسخته كامل وبدون مسافات، وحطه تاني من زر مفتاح Gemini.');
-    if(via()==='api'&&r.status===401){openAuth();throw new Error('الجلسة انتهت. سجّل دخول تاني.');}
     if(via()==='api'&&msg&&(r.status===429||r.status===413))throw new Error(msg);
     if(r.status===429)throw new Error('وصلت للحد اليومي أو السريع للمفتاح. استنى دقيقة وجرب تاني.');
     throw new Error(msg||'حصل خطأ من خدمة الذكاء الاصطناعي ('+r.status+'). لو الحد اليومي خلص جرب بعد شوية.');}
@@ -147,18 +151,8 @@ function md(src){const L=src.replace(/\r/g,'').split('\n');let h='',i=0,list=nul
 const app=$('#app');let view='home';
 // ---------- account (shared server) ----------
 function keyLabel(){if(!API)return '🔑 حط مفتاح Gemini هنا (مرة واحدة)';
-  if(cfg().key)return '🔑 بتستخدم مفتاحك الخاص · اضغط لتسجيل الدخول بدل المفتاح';
-  if(tok()){const q=ls.get('zq',null),e=localStorage.ze||'';return '👤 '+esc(e)+(q?' · باقي '+Math.max(0,q.l-q.u)+' طلب النهاردة':'');}
-  return '🔐 سجّل دخول وابدأ من غير مفتاح';}
-function openAuth(){const d=$('#dlgA');if(!d)return;const li=!!tok();$('#aOut').hidden=!li;$('#aIn').hidden=li;$('#aErr').textContent='';$('#aWho').textContent=localStorage.ze||'';
-  const q=ls.get('zq',null);$('#aQ').textContent=q?('استهلكت '+q.u+' من '+q.l+' طلب النهاردة'):'';if(!d.open)d.showModal();
-  if(li&&API)fetch(API+'/me',{headers:{Authorization:'Bearer '+tok()}}).then(r=>r.ok?r.json():null).then(j=>{if(j){ls.set('zq',{u:j.used,l:j.limit});$('#aQ').textContent='استهلكت '+j.used+' من '+j.limit+' طلب النهاردة';}}).catch(()=>{});}
-async function authGo(kind){const em=$('#aEm').value.trim(),pw=$('#aPw').value;$('#aErr').textContent='';if(!em||!pw){$('#aErr').textContent='اكتب الإيميل والباسورد.';return;}
-  const b=$('#aLogin'),b2=$('#aSign');b.disabled=b2.disabled=true;
-  try{const r=await fetch(API+'/'+kind,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:em,password:pw})});const j=await r.json().catch(()=>({}));
-    if(!r.ok){$('#aErr').textContent=(j.error&&j.error.message)||'حصل خطأ. جرب تاني.';return;}
-    localStorage.zt=j.token;localStorage.ze=j.email;ls.set('zq',{u:j.used,l:j.limit});$('#dlgA').close();toast('تم تسجيل الدخول');if(view==='home')go('home');
-  }catch(e){$('#aErr').textContent='مفيش اتصال. جرب تاني.';}finally{b.disabled=b2.disabled=false;}}
+  if(cfg().key)return '🔑 بتستخدم مفتاحك الخاص (اضغط للتغيير)';
+  const q=ls.get('zq',null);return '⚡ شغال من غير مفتاح'+(q?' · باقي '+Math.max(0,q.l-q.u)+' طلب النهاردة':'')+' · مفتاحك الخاص اختياري';}
 function go(v,arg){try{Aud.stop();}catch(e){speechSynthesis&&speechSynthesis.cancel();}view=v;$('#back').hidden=v==='home';(V[v]||V.home)(arg);scrollTo(0,0);}
 $('#back').onclick=()=>go('home');
 const hint=(t,b)=>`<div class="ph"><h2>${t}</h2><p class="hint">${b}</p></div>`;
@@ -172,7 +166,7 @@ V.home=()=>{const s=stats();
    <div class="lv"><i style="width:${s.xp%100}%"></i></div></section>
    <div class="grid">${tiles.map((t,i)=>`<button class="tile t${i%4}" data-go="${t[0]}"><span class="ti">${ic(t[3])}</span><b>${t[1]}</b><small>${t[2]}</small></button>`).join('')}</div>
    <p class="foot">كل الأدوات بتعتمد على ملفاتك أنت. مفيش حاجة بتتحفظ على سيرفر.</p>`;
-  $$('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));$('#keyGo').onclick=()=>API?openAuth():$('#btnSet').click();};
+  $$('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));$('#keyGo').onclick=()=>$('#btnSet').click();};
 // generic output
 let last={md:'',title:''};
 // ---------- listen (Gemini TTS, fallback browser voice)
@@ -446,8 +440,5 @@ V.hist=()=>{const h=ls.get('zh',[]),s=stats();
  $$('.hrow').forEach(b=>b.onclick=()=>{const x=h[+b.dataset.i];showOut(x.t,x.m,false);});const c=$('#clr');if(c)c.onclick=()=>{ls.set('zh',[]);V.hist();};};
 go('home');
 
-(()=>{const g=id=>document.getElementById(id);if(!g('dlgA'))return;
- g('aLogin').onclick=()=>authGo('login');g('aSign').onclick=()=>authGo('signup');
- g('aOwn').onclick=()=>{g('dlgA').close();$('#btnSet').click();};
- g('aLogout').onclick=()=>{localStorage.removeItem('zt');localStorage.removeItem('ze');localStorage.removeItem('zq');g('dlgA').close();toast('تم تسجيل الخروج');if(view==='home')go('home');};
- g('aClose').onclick=()=>g('dlgA').close();g('aClose2').onclick=()=>g('dlgA').close();})();
+['ze'].forEach(k=>localStorage.removeItem(k));if((localStorage.zt||'').length>1)localStorage.zt='';
+if(API&&!cfg().key&&!dtok())ensureTok().catch(()=>{});
