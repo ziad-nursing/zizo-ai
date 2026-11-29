@@ -114,3 +114,12 @@ menu{display:flex;gap:8px;padding:0;margin:14px 0 0}
 .sheetdoc th{background:linear-gradient(135deg,#0f2a52,#1d6aa5);color:#fff;border:1px solid #0f2a52}.sheetdoc td{border:1px solid #d3deec}.sheetdoc tr:nth-child(even) td{background:#f5fafd}
 .sheetdoc .bx{border:1px solid #d3deec;border-inline-start:4px solid #14d1bd;background:#f8fcfd;border-radius:12px}.sheetdoc .fl2{color:#1d6aa5}
 @media print{.sheetdoc th{background:#0f2a52!important;color:#fff!important}.sheetdoc h3{background:#e9f8f6!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}.sheetdoc tr:nth-child(even) td{background:#f5fafd!important}}
+
+#dlgA .go{color:#fff}
+#dlgA #aSign{background:#0f2a52;color:#fff}
+#dlgA .err:empty{display:none}
+#dlgA .err{margin:6px 0;font-size:13px}
+#dlgA input{width:100%;box-sizing:border-box;padding:12px 14px;border:1px solid #d7dfe9;border-radius:12px;background:#f8fafc;font-size:15px;margin-bottom:8px;outline:none}
+#dlgA input:focus{border-color:#12c5b0;box-shadow:0 0 0 3px rgba(18,197,176,.2)}
+#dlgA menu{display:flex;gap:8px;flex-wrap:wrap;padding:0;margin:8px 0}
+#dlgA menu button{flex:1}
