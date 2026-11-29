@@ -1,4 +1,4 @@
-const VER=32;
+const VER=33;
 (async()=>{try{const j=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();
  if(j.v!==VER&&sessionStorage.zv!==String(j.v)){sessionStorage.zv=String(j.v);
   const rs=await navigator.serviceWorker?.getRegistrations?.()||[];await Promise.all(rs.map(r=>r.unregister()));
@@ -137,6 +137,7 @@ async function ask(system,ps,json,onChunk){
         ctl=new AbortController();arm(window.ZT1||40000);
         try{r=await gFetch(m,stream,JSON.stringify(payload),ctl.signal);}catch(e){if(idle&&m!==list[list.length-1]){idle=false;continue outer;}throw e;}
         if(r.ok)break outer;
+        if(r.status===429&&m!==list[list.length-1]){j=await r.clone().json().catch(()=>({}));continue outer;}
         j=await r.clone().json().catch(()=>({}));if(Array.isArray(j))j=j[0]||{};const msg=((j.error||{}).message||'');
         if(think&&r.status===400&&/think/i.test(msg))continue;
         if(r.status===404||r.status===503||/no longer available|not found|deprecated|not supported/i.test(msg))break;
@@ -148,7 +149,8 @@ async function ask(system,ps,json,onChunk){
   if(!r.ok){const msg=((j.error||{}).message||'');
     if((r.status===400||r.status===403)&&/API key|api_key|permission/i.test(msg))throw new Error('المفتاح مش مقبول. تأكد إنك نسخته كامل وبدون مسافات، وحطه تاني من زر المفتاح.');
     if(via()==='api'&&r.status===403){localStorage.removeItem('zp');profPrompt();throw new Error(msg||'سجّل بياناتك الأول.');}
-    if(via()==='api'&&msg&&(r.status===429||r.status===413))throw new Error(msg);
+    if(r.status===429)throw new Error('الخدمة عليها ضغط دلوقتي أو خلصت حصة النهاردة المجانية. جرب بعد شوية، أو بكرة لو الحصة خلصت.');
+    if(via()==='api'&&msg&&r.status===413)throw new Error(msg);
     if(r.status===429)throw new Error('وصلت للحد اليومي أو السريع للمفتاح. استنى دقيقة وجرب تاني.');
     throw new Error(msg||'حصل خطأ من خدمة الذكاء الاصطناعي ('+r.status+'). لو الحد اليومي خلص جرب بعد شوية.');}
   if(stream){const rd=r.body.getReader(),dec=new TextDecoder();let buf='',full='';setStage('الرد بيتكتب...');arm(window.ZT2||60000);
