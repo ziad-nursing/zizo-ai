@@ -46,9 +46,9 @@ let bt;const busy=(on,t)=>{$('#busy').hidden=!on;clearInterval(bt);if(t)$('#busy
 const files={};
 function b64(b){return new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result.split(',')[1]);r.onerror=no;r.readAsDataURL(b);});}
 async function prep(f){
-  if(f.type.startsWith('image/')){try{const bmp=await createImageBitmap(f),k=Math.min(1,1800/Math.max(bmp.width,bmp.height));
+  if(f.type.startsWith('image/')){try{const bmp=await createImageBitmap(f),k=Math.min(1,1400/Math.max(bmp.width,bmp.height));
     const c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);
-    const bl=await new Promise(r=>c.toBlob(r,'image/jpeg',.8));return{mime:'image/jpeg',data:await b64(bl)};}catch(e){}}
+    const bl=await new Promise(r=>c.toBlob(r,'image/jpeg',.72));return{mime:'image/jpeg',data:await b64(bl)};}catch(e){}}
   if(f.type==='text/plain'||/\.txt$/i.test(f.name))return{text:await f.text()};
   return{mime:f.type||'application/pdf',data:await b64(f)};}
 function uploader(id,label){files[id]=files[id]||[];const n=files[id].length;
@@ -58,6 +58,7 @@ function bindUp(){$$('.up').forEach(b=>b.onclick=()=>$('#'+b.dataset.for).click(
     const b=$('.up[data-for='+i.id+']');b.classList.toggle('has',l.length>0);b.querySelector('span').textContent=l.length?l.length+' ملف ✓':'';});}
 // ---------- AI
 function parts(prompt,fl){const p=[];fl.forEach(f=>p.push(f.text!==undefined?{text:'[محتوى ملف]\n'+f.text}:{inline_data:{mime_type:f.mime,data:f.data}}));p.push({text:prompt});return p;}
+const setStage=t=>{const e=$('#busyTxt');if(e&&!$('#busy').hidden)e.textContent=t;};
 let pdfLib;
 async function trimPdf(ps){
   const inp=[...document.querySelectorAll('.pg')].map(x=>x.value.trim()).find(Boolean);if(!inp)return ps;
@@ -78,7 +79,11 @@ async function trimPdf(ps){
 async function ask(system,ps,json,onChunk){
   const c=cfg();
   if(!c.key){$('#key').value='';$('#model').value=c.model;$('#dlg').showModal();throw new Error('ضيف مفتاح Gemini الأول: الصقه في الخانة اللي فتحتلك واضغط حفظ، وبعدين جرب تاني.');}
-  ps=await trimPdf(ps);
+  setStage('بجهز الملفات...');ps=await trimPdf(ps);
+  const tot=ps.reduce((n,x)=>n+(x.inline_data?x.inline_data.data.length:0),0);
+  if(tot>14e6)throw new Error('الملفات كبيرة قوي ('+Math.round(tot*.75/1e6)+' ميجا). اكتب أرقام الصفحات المطلوبة أو ارفع ملفات أصغر.');
+  let ctl,tm,idle=false;const arm=ms=>{clearTimeout(tm);tm=setTimeout(()=>{idle=true;ctl.abort();},ms);};
+  setStage('بكلم Gemini...');
   const stream=!!onChunk&&!json;let r,j={};
   const list=[c.model,...MODELS.filter(x=>x!==c.model)];
   try{
@@ -87,7 +92,8 @@ async function ask(system,ps,json,onChunk){
         const gc={temperature:.3,maxOutputTokens:json?6000:8000};if(json)gc.responseMimeType='application/json';
         if(think)gc.thinkingConfig={thinkingLevel:m==='gemini-3.8-flash'?'low':'minimal'};
         const payload={system_instruction:{parts:[{text:system}]},contents:[{role:'user',parts:ps}],generationConfig:gc};
-        r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:${stream?'streamGenerateContent?alt=sse':'generateContent'}`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':c.key},body:JSON.stringify(payload)});
+        ctl=new AbortController();arm(window.ZT1||120000);
+        r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:${stream?'streamGenerateContent?alt=sse':'generateContent'}`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':c.key},body:JSON.stringify(payload),signal:ctl.signal});
         if(r.ok)break outer;
         j=await r.clone().json().catch(()=>({}));if(Array.isArray(j))j=j[0]||{};const msg=((j.error||{}).message||'');
         if(think&&r.status===400&&/think/i.test(msg))continue;
@@ -95,16 +101,18 @@ async function ask(system,ps,json,onChunk){
         break outer;
       }
     }
-  }catch(e){throw new Error('مفيش اتصال بالإنترنت أو الخدمة مش متاحة. جرب تاني.');}
+  }catch(e){clearTimeout(tm);throw new Error(idle?'الرد اتأخر أكتر من دقيقتين فوقفته. غالبا الملفات كبيرة أو الشبكة ضعيفة. صغّر الملفات أو حدد الصفحات واضغط إعادة المحاولة.':'مفيش اتصال بالإنترنت أو الخدمة مش متاحة. جرب تاني.');}
+  if(!r.ok){clearTimeout(tm);}
   if(!r.ok){const msg=((j.error||{}).message||'');
     if((r.status===400||r.status===403)&&/API key|api_key|permission/i.test(msg))throw new Error('المفتاح مش مقبول. تأكد إنك نسخته كامل وبدون مسافات، وحطه تاني من زر مفتاح Gemini.');
     if(r.status===429)throw new Error('وصلت للحد اليومي أو السريع للمفتاح. استنى دقيقة وجرب تاني.');
     throw new Error(msg||'حصل خطأ من خدمة الذكاء الاصطناعي ('+r.status+'). لو الحد اليومي خلص جرب بعد شوية.');}
-  if(stream){const rd=r.body.getReader(),dec=new TextDecoder();let buf='',full='';
-    for(;;){const {done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});const ls_=buf.split('\n');buf=ls_.pop();
-      for(const l of ls_){if(!l.startsWith('data:'))continue;try{const o=JSON.parse(l.slice(5));const pp=(((o.candidates||[])[0]||{}).content||{}).parts||[];const t=pp.map(x=>x.text||'').join('');if(t){full+=t;onChunk(full);}}catch(e){}}}
+  if(stream){const rd=r.body.getReader(),dec=new TextDecoder();let buf='',full='';setStage('الرد بيتكتب...');arm(window.ZT2||60000);
+    try{for(;;){const {done,value}=await rd.read();arm(window.ZT2||60000);if(done)break;buf+=dec.decode(value,{stream:true});const ls_=buf.split('\n');buf=ls_.pop();
+      for(const l of ls_){if(!l.startsWith('data:'))continue;try{const o=JSON.parse(l.slice(5));const pp=(((o.candidates||[])[0]||{}).content||{}).parts||[];const t=pp.map(x=>x.text||'').join('');if(t){full+=t;onChunk(full);}}catch(e){}}}}catch(e){clearTimeout(tm);if(idle&&!full)throw new Error('الرد وقف ومجاش حاجة. اضغط إعادة المحاولة.');if(!idle)throw e;}
+    clearTimeout(tm);if(idle&&full)toast('الرد وقف في النص، ده اللي وصل.');
     if(!full)throw new Error('الرد رجع فاضي. جرب تاني أو بملف أوضح.');return full;}
-  j=await r.json().catch(()=>({}));
+  try{j=await r.json();}catch(e){clearTimeout(tm);throw new Error(idle?'الرد اتأخر أكتر من دقيقتين فوقفته. صغّر الملفات أو حدد الصفحات واضغط إعادة المحاولة.':'حصل خطأ في استلام الرد. جرب تاني.');}clearTimeout(tm);
   const t=(((j.candidates||[])[0]||{}).content||{}).parts;if(!t)throw new Error('الرد رجع فاضي. جرب تاني أو بملف أوضح.');
   return t.map(x=>x.text||'').join('');}
 const BASE='أنت مساعد تعليمي لطلاب معهد التمريض. المحتوى للتدريب فقط. لو لقيت بيانات مريض حقيقية (اسم/رقم قومي/تليفون) متكررهاش ونبه الطالب. ممنوع تقدم نفسك كبديل للدكتور أو للإرشادات الإكلينيكية الرسمية.';
@@ -182,9 +190,9 @@ function bindOut(){$('#bCopy').onclick=async()=>{try{await navigator.clipboard.w
   $('#bSpeak').onclick=()=>Aud.start();$('#pPlay').onclick=()=>Aud.start();$('#pPause').onclick=()=>Aud.pause();$('#pStop').onclick=()=>Aud.stop();}
 function showOut(title,text,save=true){last={md:text,title};$('#outTitle').textContent=title;$('#outBody').innerHTML=md(text);$('#out').hidden=false;$('#out').scrollIntoView({behavior:'smooth'});
   if(save){const h=ls.get('zh',[]);h.unshift({t:title,m:text,d:Date.now()});ls.set('zh',h.slice(0,30));}}
-const showErr=m=>{const e=$('#err');e.textContent=m;e.hidden=!m;};
+const showErr=(m,retry)=>{const e=$('#err');e.textContent=m;e.hidden=!m;if(m&&retry){const b=document.createElement('button');b.className='go';b.textContent='إعادة المحاولة';b.style.marginTop='10px';b.onclick=retry;e.appendChild(b);}};
 async function run(title,system,prompt,fl,wait){showErr('');if(!fl.length&&!prompt.trim())return showErr('ضيف ملف أو اكتب نص الأول.');
-  busy(true,wait);try{let first=1;const t=await ask(system,parts(prompt,fl),false,x=>{if(first){first=0;busy(false);$('#outTitle').textContent=title;$('#out').hidden=false;$('#out').scrollIntoView({behavior:'smooth'});}$('#outBody').innerHTML=md(x);});showOut(title,t);addXP(10,'gen');}catch(e){showErr(e.message);}finally{busy(false);}}
+  busy(true,wait);try{let first=1;const t=await ask(system,parts(prompt,fl),false,x=>{if(first){first=0;busy(false);$('#outTitle').textContent=title;$('#out').hidden=false;$('#out').scrollIntoView({behavior:'smooth'});}$('#outBody').innerHTML=md(x);});showOut(title,t);addXP(10,'gen');}catch(e){showErr(e.message,()=>run(title,system,prompt,fl,wait));}finally{busy(false);}}
 // 1 sheet
 V.sheet=()=>{app.innerHTML=hint('حل شيت لحالة مريض','ارفع الحالة والشيت أو اكتبهم، وهيتملى الشيت على الحالة.')+`<div class="card">
  <label>الحالة (حالة تعليمية)</label><textarea id="c" rows="4" placeholder="اكتب الحالة هنا..."></textarea>${uploader('f1','ارفع صورة/ملف الحالة')}
