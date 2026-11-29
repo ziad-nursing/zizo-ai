@@ -1,4 +1,4 @@
-const VER=22;
+const VER=23;
 (async()=>{try{const j=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();
  if(j.v!==VER&&sessionStorage.zv!==String(j.v)){sessionStorage.zv=String(j.v);
   const rs=await navigator.serviceWorker?.getRegistrations?.()||[];await Promise.all(rs.map(r=>r.unregister()));
@@ -442,3 +442,15 @@ go('home');
 
 ['ze'].forEach(k=>localStorage.removeItem(k));if((localStorage.zt||'').length>1)localStorage.zt='';
 if(API&&!cfg().key&&!dtok())ensureTok().catch(()=>{});
+
+// ---------- optional signup (name, year, email) ----------
+function profPrompt(){if(!API||localStorage.zp==='1')return;const sn=+localStorage.zsn||0;if(Date.now()<sn)return;const d=document.getElementById('dlgP');if(!d||d.open||document.querySelector('dialog[open]'))return;d.showModal();}
+(()=>{const g=id=>document.getElementById(id);if(!g('dlgP'))return;
+ g('pLater').onclick=()=>{localStorage.zsn=String(Date.now()+86400e3*(localStorage.zsc==='1'?7:1));localStorage.zsc='1';g('dlgP').close();};
+ g('pSave').onclick=async()=>{const n=g('pName').value.trim(),y=g('pYear').value,e=g('pEm').value.trim();g('pErr').textContent='';
+  if(n.length<2||!y||!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e)){g('pErr').textContent='اكتب الاسم واختار الفرقة واكتب إيميل مظبوط.';return;}
+  g('pSave').disabled=true;try{const t=await ensureTok();let r=await fetch(API+'/profile',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+t},body:JSON.stringify({name:n,year:y,email:e})});
+   if(r.status===401){localStorage.removeItem('zdt');const t2=await ensureTok(true);r=await fetch(API+'/profile',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+t2},body:JSON.stringify({name:n,year:y,email:e})});}
+   const j=await r.json().catch(()=>({}));if(!r.ok){g('pErr').textContent=(j.error&&j.error.message)||'حصل خطأ. جرب تاني.';return;}
+   localStorage.zp='1';g('dlgP').close();toast('تم الحفظ، شكراً');}catch(x){g('pErr').textContent='مفيش اتصال. جرب تاني.';}finally{g('pSave').disabled=false;}};
+ setTimeout(()=>{if(API&&!cfg().key)profPrompt();},2500);})();

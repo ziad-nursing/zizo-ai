@@ -123,3 +123,11 @@ menu{display:flex;gap:8px;padding:0;margin:14px 0 0}
 #dlgA input:focus{border-color:#12c5b0;box-shadow:0 0 0 3px rgba(18,197,176,.2)}
 #dlgA menu{display:flex;gap:8px;flex-wrap:wrap;padding:0;margin:8px 0}
 #dlgA menu button{flex:1}
+
+#dlgP input,#dlgP select{width:100%;box-sizing:border-box;padding:12px 14px;border:1px solid #d7dfe9;border-radius:12px;background:#f8fafc;font-size:15px;margin-bottom:8px;outline:none;font-family:inherit}
+#dlgP input:focus,#dlgP select:focus{border-color:#12c5b0;box-shadow:0 0 0 3px rgba(18,197,176,.2)}
+#dlgP .go{color:#fff}
+#dlgP .err:empty{display:none}
+#dlgP .err{margin:6px 0;font-size:13px}
+#dlgP menu{display:flex;gap:8px;flex-wrap:wrap;padding:0;margin:8px 0}
+#dlgP menu button{flex:1}
