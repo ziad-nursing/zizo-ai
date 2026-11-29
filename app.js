@@ -1,4 +1,4 @@
-const VER=21;
+const VER=22;
 (async()=>{try{const j=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();
  if(j.v!==VER&&sessionStorage.zv!==String(j.v)){sessionStorage.zv=String(j.v);
   const rs=await navigator.serviceWorker?.getRegistrations?.()||[];await Promise.all(rs.map(r=>r.unregister()));
@@ -151,7 +151,7 @@ function md(src){const L=src.replace(/\r/g,'').split('\n');let h='',i=0,list=nul
 const app=$('#app');let view='home';
 // ---------- account (shared server) ----------
 function keyLabel(){if(!API)return '🔑 حط مفتاح Gemini هنا (مرة واحدة)';
-  if(cfg().key)return '🔑 بتستخدم مفتاحك الخاص (اضغط للتغيير)';
+  if(cfg().key)return '🔑 بتستخدم مفتاحك الخاص · اضغط هنا للتحويل لوضع من غير مفتاح';
   const q=ls.get('zq',null);return '⚡ شغال من غير مفتاح'+(q?' · باقي '+Math.max(0,q.l-q.u)+' طلب النهاردة':'')+' · مفتاحك الخاص اختياري';}
 function go(v,arg){try{Aud.stop();}catch(e){speechSynthesis&&speechSynthesis.cancel();}view=v;$('#back').hidden=v==='home';(V[v]||V.home)(arg);scrollTo(0,0);}
 $('#back').onclick=()=>go('home');
@@ -166,7 +166,7 @@ V.home=()=>{const s=stats();
    <div class="lv"><i style="width:${s.xp%100}%"></i></div></section>
    <div class="grid">${tiles.map((t,i)=>`<button class="tile t${i%4}" data-go="${t[0]}"><span class="ti">${ic(t[3])}</span><b>${t[1]}</b><small>${t[2]}</small></button>`).join('')}</div>
    <p class="foot">كل الأدوات بتعتمد على ملفاتك أنت. مفيش حاجة بتتحفظ على سيرفر.</p>`;
-  $$('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));$('#keyGo').onclick=()=>$('#btnSet').click();};
+  $$('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));$('#keyGo').onclick=()=>{if(API&&cfg().key){if(confirm('تحويل لوضع من غير مفتاح؟ هيتمسح المفتاح المحفوظ على الجهاز ده (مش هيتأثر أي حاجة تانية).')){localStorage.removeItem('zk');ensureTok().catch(()=>{});toast('اتحوّلت لوضع من غير مفتاح');go('home');}}else $('#btnSet').click();};};
 // generic output
 let last={md:'',title:''};
 // ---------- listen (Gemini TTS, fallback browser voice)
