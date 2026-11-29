@@ -1,4 +1,4 @@
-const VER=31;
+const VER=32;
 (async()=>{try{const j=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();
  if(j.v!==VER&&sessionStorage.zv!==String(j.v)){sessionStorage.zv=String(j.v);
   const rs=await navigator.serviceWorker?.getRegistrations?.()||[];await Promise.all(rs.map(r=>r.unregister()));

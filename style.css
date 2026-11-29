@@ -258,3 +258,26 @@ dialog[open]{animation:pop .25s cubic-bezier(.2,.9,.3,1)}@keyframes pop{from{opa
 .mtop{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}.mtop b{font-size:15px}.mtop span{font-size:24px;font-weight:800;color:#0ea5a0}
 .mbar{position:relative;height:12px}.mbar::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(to left,transparent 0,transparent calc(100%/var(--n,1) - 4px),var(--card) calc(100%/var(--n,1) - 4px),var(--card) calc(100%/var(--n,1)))}
 .mbar i{background:linear-gradient(90deg,#0ea5a0,#14d1bd)}
+
+/* v32 look */
+.hero2{border-radius:30px!important;box-shadow:0 22px 44px rgba(18,49,92,.28)!important}
+.resume{border-radius:20px!important}
+h3.sec{font-size:18px!important;margin:22px 4px 10px!important}
+.grid{gap:14px!important}
+.tile{border-radius:26px!important;box-shadow:0 12px 28px rgba(10,26,51,.07)!important;padding:16px!important;min-height:150px!important;gap:6px!important}
+.tile .ti{width:50px;height:50px;border-radius:16px;display:flex;align-items:center;justify-content:center;margin-bottom:6px;color:#fff!important}
+.tile .ti svg{stroke:#fff!important;width:26px;height:26px}
+.t0 .ti{background:linear-gradient(135deg,#14d1bd,#0ea5a0)}.t1 .ti{background:linear-gradient(135deg,#4f8cff,#2b5fd0)}.t2 .ti{background:linear-gradient(135deg,#9b6bff,#6a3fe0)}.t3 .ti{background:linear-gradient(135deg,#ff9a6c,#f2623a)}
+.tile b{font-size:16.5px!important;font-weight:800}
+.tile::after{content:"←";position:absolute;inset-inline-end:14px;bottom:12px;font-size:18px;color:#9db0cc}
+.card,.step{border-radius:26px!important}
+html:not([data-theme=dark]) body{background:#f3f6fb!important}
+html:not([data-theme=dark]) .top{background:rgba(255,255,255,.88)!important;color:#0a1a33!important;border-bottom:1px solid #e3eaf4!important;box-shadow:0 4px 20px rgba(10,26,51,.05)}
+html:not([data-theme=dark]) .top *{color:#0a1a33}
+html:not([data-theme=dark]) .top small,html:not([data-theme=dark]) .top .sub{color:#5d6f88!important}
+html:not([data-theme=dark]) .top .chip{border-color:#d3deea!important;color:#0a1a33!important;background:#fff}
+html:not([data-theme=dark]) .top .logo svg,html:not([data-theme=dark]) .top #logo svg{stroke:#fff!important}
+html:not([data-theme=dark]) .warn{background:#fff7e0!important;border:0!important;margin:10px 14px 0!important;border-radius:14px!important;font-size:12px!important}
+html:not([data-theme=dark]) .tile{background:#fff!important;border:1px solid #e6edf6!important}
+html:not([data-theme=dark]) .card,html:not([data-theme=dark]) .step{background:#fff}
+html:not([data-theme=dark]) nav,html:not([data-theme=dark]) .nav,html:not([data-theme=dark]) #nav,html:not([data-theme=dark]) .bnav{background:#fff!important;border:1px solid #e3eaf4!important;box-shadow:0 14px 34px rgba(10,26,51,.16)!important}
