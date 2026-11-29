@@ -60,11 +60,12 @@ function parts(prompt,fl){const p=[];fl.forEach(f=>p.push(f.text!==undefined?{te
 async function ask(system,ps,json){
   const c=cfg(),gc={temperature:.3,maxOutputTokens:16000};if(json)gc.responseMimeType='application/json';
   const payload={system_instruction:{parts:[{text:system}]},contents:[{role:'user',parts:ps}],generationConfig:gc};let r;
-  if(c.key)r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${c.model}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':c.key},body:JSON.stringify(payload)});
-  else{r=await fetch('api/ai',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:c.model,payload})}).catch(()=>null);
-    if(!r||r.status===404||r.status===501)throw new Error('لسه مفيش مفتاح Gemini. افتح الإعدادات (الترس فوق) وحط مفتاحك.');
-    if(r.status===413)throw new Error('الملف كبير. حط مفتاحك الخاص من الإعدادات أو ارفع جزء أصغر.');}
+  if(!c.key){$('#key').value='';$('#model').value=c.model;$('#dlg').showModal();throw new Error('ضيف مفتاح Gemini الأول: الصقه في الخانة اللي فتحتلك واضغط حفظ، وبعدين جرب تاني.');}
+  const call=m=>fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':c.key},body:JSON.stringify(payload)});
+  try{r=await call(c.model);if(r.status===404&&c.model!=='gemini-2.0-flash')r=await call('gemini-2.0-flash');}catch(e){throw new Error('مفيش اتصال بالإنترنت أو الخدمة مش متاحة. جرب تاني.');}
   const j=await r.json().catch(()=>({}));
+  if(r.status===400||r.status===403)throw new Error('المفتاح مش مقبول. تأكد إنك نسخته كامل وبدون مسافات، وحطه تاني من زر مفتاح Gemini.');
+  if(r.status===429)throw new Error('وصلت للحد اليومي أو السريع للمفتاح. استنى دقيقة وجرب تاني.');
   if(!r.ok)throw new Error((j.error&&j.error.message)||'حصل خطأ من خدمة الذكاء الاصطناعي ('+r.status+'). لو الحد اليومي خلص جرب بعد شوية.');
   const t=(((j.candidates||[])[0]||{}).content||{}).parts;if(!t)throw new Error('الرد رجع فاضي. جرب تاني أو بملف أوضح.');
   return t.map(x=>x.text||'').join('');}
