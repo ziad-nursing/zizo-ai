@@ -36,7 +36,7 @@ $('#btnTheme').onclick=()=>theme(!localStorage.zt);
 document.querySelector('.sp-logo').innerHTML=ic('heart');
 setTimeout(()=>{$('#splash').classList.add('hide');setTimeout(()=>$('#splash').remove(),500)},900);
 const MODELS=['gemini-3.8-flash','gemini-3.6-flash','gemini-3.5-flash-lite'];
-const API=localStorage.zapi||'';
+const API='https://zizo-api.zizo-ai.workers.dev';
 const tok=()=>localStorage.zt||'';
 const via=()=>cfg().key?'key':(API&&tok()?'api':'');
 const gUrl=(m,stream)=>`https://generativelanguage.googleapis.com/v1beta/models/${m}:${stream?'streamGenerateContent?alt=sse':'generateContent'}`;
