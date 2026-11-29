@@ -1,4 +1,4 @@
-const VER=24;
+const VER=25;
 (async()=>{try{const j=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();
  if(j.v!==VER&&sessionStorage.zv!==String(j.v)){sessionStorage.zv=String(j.v);
   const rs=await navigator.serviceWorker?.getRegistrations?.()||[];await Promise.all(rs.map(r=>r.unregister()));
@@ -68,13 +68,26 @@ async function prep(f){
     const bl=await new Promise(r=>c.toBlob(r,'image/jpeg',.72));return{mime:'image/jpeg',data:await b64(bl)};}catch(e){}}
   if(f.type==='text/plain'||/\.txt$/i.test(f.name))return{text:await f.text()};
   return{mime:f.type||'application/pdf',data:await b64(f)};}
-const lists={};
+let curUp='';
 function uploader(id,label){files[id]=files[id]||[];const n=files[id].length;
-  return `<input type="file" id="${id}" accept="image/*" multiple hidden><input type="file" id="${id}_d" accept="application/pdf,.pdf,.txt,text/plain" multiple hidden><input class="pg" dir="ltr" inputmode="numeric" placeholder="الصفحات المطلوبة (اختياري) مثال 10-25 : أسرع بكتير"><button class="up ${n?'has':''}" data-for="${id}">${ic('up')}<b>${label}</b><span>${n?n+' ملف ✓':'صور من المعرض'}</span></button><button class="up pdfb" data-for="${id}_d" style="margin-top:8px">${ic('up')}<b>ملف PDF</b><span>اختار من الملفات</span></button>`;}
-function bindUp(){$$('.up').forEach(b=>b.onclick=()=>$('#'+b.dataset.for).click());
-  $$('input[type=file]').forEach(i=>i.onchange=async()=>{const l=[];for(const f of i.files)l.push(await prep(f));const base=i.id.replace(/_d$/,'');lists[i.id]=l;files[base]=[...(lists[base]||[]),...(lists[base+'_d']||[])];
-    if([...i.files].some(f=>f.size>3e6))toast('الملف كبير. اكتب أرقام الصفحات اللي محتاجها عشان يخلص أسرع.');
-    const tot=files[base].length,b=$('.up[data-for='+base+']');b.classList.toggle('has',tot>0);b.querySelector('span').textContent=tot?tot+' ملف ✓':'صور من المعرض';});}
+  return `<input class="pg" dir="ltr" inputmode="numeric" placeholder="الصفحات المطلوبة (اختياري) مثال 10-25 : أسرع بكتير"><button class="up ${n?'has':''}" data-for="${id}">${ic('up')}<b>${label}</b><span>${n?n+' ملف ✓':''}</span></button>`;}
+const SH={cam:['الكاميرا','<path d="M4 8h3l2-2h6l2 2h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>','linear-gradient(135deg,#ff7a59,#f2457a)','image/*','environment',0],
+ gal:['المعرض','<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="1.7"/><path d="M21 16l-5-5-9 9"/>','linear-gradient(135deg,#8b5cf6,#5b6cf0)','image/*','',1],
+ doc:['مستند','<path d="M7 3h8l4 4v14H7z"/><path d="M15 3v4h4M10 12h6M10 16h6"/>','linear-gradient(135deg,#3b82f6,#1d4ed8)','application/pdf,.pdf,.txt,text/plain','',1],
+ fil:['ملفات','<path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>','linear-gradient(135deg,#14d1bd,#0a9d8e)','image/*,application/pdf,.pdf,.txt',' ',1]};
+function ensureSheet(){if($('#upSheet'))return;const d=document.createElement('div');d.id='upSheet';d.hidden=true;
+  d.innerHTML='<div class="ush-bg"></div><div class="ush" role="dialog" aria-label="رفع ملفات"><i class="ush-grab"></i><h4>ارفع ملفاتك</h4><div class="ush-grid">'+Object.keys(SH).map(k=>`<button type="button" class="ush-b" data-k="${k}"><span class="ush-i" style="background:${SH[k][2]}"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${SH[k][1]}</svg></span><em>${SH[k][0]}</em></button>`).join('')+'</div><div class="ush-ft"><span id="ushN"></span><button type="button" id="ushClr">مسح الملفات</button><button type="button" id="ushOk">تم</button></div></div>';
+  document.body.appendChild(d);
+  Object.keys(SH).forEach(k=>{const i=document.createElement('input');i.type='file';i.hidden=true;i.id='fi_'+k;i.accept=SH[k][3];if(SH[k][5])i.multiple=true;if(SH[k][4].trim())i.setAttribute('capture',SH[k][4]);
+    i.onchange=async()=>{const l=[];for(const f of i.files)l.push(await prep(f));i.value='';if(!l.length)return;files[curUp]=[...(files[curUp]||[]),...l];sync();toast(l.length+' ملف اتضاف');};d.appendChild(i);});
+  d.querySelectorAll('.ush-b').forEach(b=>b.onclick=()=>$('#fi_'+b.dataset.k).click());
+  const close=()=>{d.classList.remove('on');setTimeout(()=>{d.hidden=true;},220);};
+  d.querySelector('.ush-bg').onclick=close;$('#ushOk').onclick=close;
+  $('#ushClr').onclick=()=>{files[curUp]=[];sync();};
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!d.hidden)close();});}
+function sync(){const n=(files[curUp]||[]).length;const b=$('.up[data-for='+curUp+']');if(b){b.classList.toggle('has',n>0);b.querySelector('span').textContent=n?n+' ملف ✓':'';}
+  const x=$('#ushN');if(x)x.textContent=n?n+' ملف جاهز':'لسه مفيش ملفات';}
+function bindUp(){ensureSheet();$$('.up').forEach(b=>b.onclick=()=>{curUp=b.dataset.for;sync();const d=$('#upSheet');d.hidden=false;requestAnimationFrame(()=>d.classList.add('on'));});}
 // ---------- AI
 function parts(prompt,fl){const p=[];fl.forEach(f=>p.push(f.text!==undefined?{text:'[محتوى ملف]\n'+f.text}:{inline_data:{mime_type:f.mime,data:f.data}}));p.push({text:prompt});return p;}
 const setStage=t=>{const e=$('#busyTxt');if(e&&!$('#busy').hidden)e.textContent=t;};
