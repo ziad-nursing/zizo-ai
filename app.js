@@ -1,3 +1,8 @@
+const VER=20;
+(async()=>{try{const j=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();
+ if(j.v!==VER&&sessionStorage.zv!==String(j.v)){sessionStorage.zv=String(j.v);
+  const rs=await navigator.serviceWorker?.getRegistrations?.()||[];await Promise.all(rs.map(r=>r.unregister()));
+  for(const k of await caches.keys())if(k!=='zizo-cdn')await caches.delete(k);location.reload();}}catch(e){}})();
 'use strict';
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 if('serviceWorker' in navigator&&location.protocol.startsWith('http')){navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update());let rl=0;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!rl&&sessionStorage.zr!=='1'){rl=1;sessionStorage.zr='1';location.reload();}});}
@@ -142,7 +147,7 @@ function md(src){const L=src.replace(/\r/g,'').split('\n');let h='',i=0,list=nul
 const app=$('#app');let view='home';
 // ---------- account (shared server) ----------
 function keyLabel(){if(!API)return '🔑 حط مفتاح Gemini هنا (مرة واحدة)';
-  if(cfg().key)return '🔑 بتستخدم مفتاحك الخاص (اضغط للتغيير)';
+  if(cfg().key)return '🔑 بتستخدم مفتاحك الخاص · اضغط لتسجيل الدخول بدل المفتاح';
   if(tok()){const q=ls.get('zq',null),e=localStorage.ze||'';return '👤 '+esc(e)+(q?' · باقي '+Math.max(0,q.l-q.u)+' طلب النهاردة':'');}
   return '🔐 سجّل دخول وابدأ من غير مفتاح';}
 function openAuth(){const d=$('#dlgA');if(!d)return;const li=!!tok();$('#aOut').hidden=!li;$('#aIn').hidden=li;$('#aErr').textContent='';$('#aWho').textContent=localStorage.ze||'';
