@@ -1,4 +1,4 @@
-const VER=23;
+const VER=24;
 (async()=>{try{const j=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();
  if(j.v!==VER&&sessionStorage.zv!==String(j.v)){sessionStorage.zv=String(j.v);
   const rs=await navigator.serviceWorker?.getRegistrations?.()||[];await Promise.all(rs.map(r=>r.unregister()));
@@ -68,11 +68,13 @@ async function prep(f){
     const bl=await new Promise(r=>c.toBlob(r,'image/jpeg',.72));return{mime:'image/jpeg',data:await b64(bl)};}catch(e){}}
   if(f.type==='text/plain'||/\.txt$/i.test(f.name))return{text:await f.text()};
   return{mime:f.type||'application/pdf',data:await b64(f)};}
+const lists={};
 function uploader(id,label){files[id]=files[id]||[];const n=files[id].length;
-  return `<input type="file" id="${id}" accept="image/*,.pdf,.txt" multiple hidden><input class="pg" dir="ltr" inputmode="numeric" placeholder="الصفحات المطلوبة (اختياري) مثال 10-25 : أسرع بكتير"><button class="up ${n?'has':''}" data-for="${id}">${ic('up')}<b>${label}</b><span>${n?n+' ملف ✓':''}</span></button>`;}
+  return `<input type="file" id="${id}" accept="image/*" multiple hidden><input type="file" id="${id}_d" accept="application/pdf,.pdf,.txt,text/plain" multiple hidden><input class="pg" dir="ltr" inputmode="numeric" placeholder="الصفحات المطلوبة (اختياري) مثال 10-25 : أسرع بكتير"><button class="up ${n?'has':''}" data-for="${id}">${ic('up')}<b>${label}</b><span>${n?n+' ملف ✓':'صور من المعرض'}</span></button><button class="up pdfb" data-for="${id}_d" style="margin-top:8px">${ic('up')}<b>ملف PDF</b><span>اختار من الملفات</span></button>`;}
 function bindUp(){$$('.up').forEach(b=>b.onclick=()=>$('#'+b.dataset.for).click());
-  $$('input[type=file]').forEach(i=>i.onchange=async()=>{const l=[];for(const f of i.files)l.push(await prep(f));files[i.id]=l;if([...i.files].some(f=>f.size>3e6))toast('الملف كبير. اكتب أرقام الصفحات اللي محتاجها عشان يخلص أسرع.');
-    const b=$('.up[data-for='+i.id+']');b.classList.toggle('has',l.length>0);b.querySelector('span').textContent=l.length?l.length+' ملف ✓':'';});}
+  $$('input[type=file]').forEach(i=>i.onchange=async()=>{const l=[];for(const f of i.files)l.push(await prep(f));const base=i.id.replace(/_d$/,'');lists[i.id]=l;files[base]=[...(lists[base]||[]),...(lists[base+'_d']||[])];
+    if([...i.files].some(f=>f.size>3e6))toast('الملف كبير. اكتب أرقام الصفحات اللي محتاجها عشان يخلص أسرع.');
+    const tot=files[base].length,b=$('.up[data-for='+base+']');b.classList.toggle('has',tot>0);b.querySelector('span').textContent=tot?tot+' ملف ✓':'صور من المعرض';});}
 // ---------- AI
 function parts(prompt,fl){const p=[];fl.forEach(f=>p.push(f.text!==undefined?{text:'[محتوى ملف]\n'+f.text}:{inline_data:{mime_type:f.mime,data:f.data}}));p.push({text:prompt});return p;}
 const setStage=t=>{const e=$('#busyTxt');if(e&&!$('#busy').hidden)e.textContent=t;};
@@ -95,6 +97,7 @@ async function trimPdf(ps){
   return out;}
 async function ask(system,ps,json,onChunk){
   const c=cfg();
+  if(API&&localStorage.zp!=='1'){profPrompt();throw new Error('سجّل بياناتك الأول (الاسم والفرقة والإيميل) وبعدين كمل.');}
   if(!via()){$('#key').value='';$('#model').value=c.model;$('#dlg').showModal();throw new Error('ضيف مفتاح Gemini الأول: الصقه في الخانة اللي فتحتلك واضغط حفظ، وبعدين جرب تاني.');}
   setStage('بجهز الملفات...');ps=await trimPdf(ps);
   const tot=ps.reduce((n,x)=>n+(x.inline_data?x.inline_data.data.length:0),0);
@@ -122,6 +125,7 @@ async function ask(system,ps,json,onChunk){
   if(!r.ok){clearTimeout(tm);}
   if(!r.ok){const msg=((j.error||{}).message||'');
     if((r.status===400||r.status===403)&&/API key|api_key|permission/i.test(msg))throw new Error('المفتاح مش مقبول. تأكد إنك نسخته كامل وبدون مسافات، وحطه تاني من زر مفتاح Gemini.');
+    if(via()==='api'&&r.status===403){localStorage.removeItem('zp');profPrompt();throw new Error(msg||'سجّل بياناتك الأول.');}
     if(via()==='api'&&msg&&(r.status===429||r.status===413))throw new Error(msg);
     if(r.status===429)throw new Error('وصلت للحد اليومي أو السريع للمفتاح. استنى دقيقة وجرب تاني.');
     throw new Error(msg||'حصل خطأ من خدمة الذكاء الاصطناعي ('+r.status+'). لو الحد اليومي خلص جرب بعد شوية.');}
@@ -444,13 +448,13 @@ go('home');
 if(API&&!cfg().key&&!dtok())ensureTok().catch(()=>{});
 
 // ---------- optional signup (name, year, email) ----------
-function profPrompt(){if(!API||localStorage.zp==='1')return;const sn=+localStorage.zsn||0;if(Date.now()<sn)return;const d=document.getElementById('dlgP');if(!d||d.open||document.querySelector('dialog[open]'))return;d.showModal();}
+function profPrompt(){if(!API||localStorage.zp==='1')return;const d=document.getElementById('dlgP');if(!d||d.open)return;document.querySelectorAll('dialog[open]').forEach(x=>{if(x!==d)x.close();});d.showModal();}
 (()=>{const g=id=>document.getElementById(id);if(!g('dlgP'))return;
- g('pLater').onclick=()=>{localStorage.zsn=String(Date.now()+86400e3*(localStorage.zsc==='1'?7:1));localStorage.zsc='1';g('dlgP').close();};
+ g('dlgP').addEventListener('cancel',e=>e.preventDefault());
  g('pSave').onclick=async()=>{const n=g('pName').value.trim(),y=g('pYear').value,e=g('pEm').value.trim();g('pErr').textContent='';
   if(n.length<2||!y||!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e)){g('pErr').textContent='اكتب الاسم واختار الفرقة واكتب إيميل مظبوط.';return;}
   g('pSave').disabled=true;try{const t=await ensureTok();let r=await fetch(API+'/profile',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+t},body:JSON.stringify({name:n,year:y,email:e})});
    if(r.status===401){localStorage.removeItem('zdt');const t2=await ensureTok(true);r=await fetch(API+'/profile',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+t2},body:JSON.stringify({name:n,year:y,email:e})});}
    const j=await r.json().catch(()=>({}));if(!r.ok){g('pErr').textContent=(j.error&&j.error.message)||'حصل خطأ. جرب تاني.';return;}
    localStorage.zp='1';g('dlgP').close();toast('تم الحفظ، شكراً');}catch(x){g('pErr').textContent='مفيش اتصال. جرب تاني.';}finally{g('pSave').disabled=false;}};
- setTimeout(()=>{if(API&&!cfg().key)profPrompt();},2500);})();
+ profPrompt();})();
