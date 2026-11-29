@@ -84,7 +84,7 @@ async function ask(system,ps,json,onChunk){
   if(tot>14e6)throw new Error('الملفات كبيرة قوي ('+Math.round(tot*.75/1e6)+' ميجا). اكتب أرقام الصفحات المطلوبة أو ارفع ملفات أصغر.');
   let ctl,tm,idle=false;const arm=ms=>{clearTimeout(tm);tm=setTimeout(()=>{idle=true;ctl.abort();},ms);};
   setStage('بكلم Gemini...');
-  const stream=!!onChunk&&!json;let r,j={};
+  const stream=!!onChunk;let r,j={};
   const list=[c.model,...MODELS.filter(x=>x!==c.model)];
   try{
     outer:for(const m of list){
@@ -184,7 +184,7 @@ const Aud=(()=>{let tok=0,el=null,paused=false,mode='',cache={};
     pause(){if(mode==='gem'&&el){if(el.paused){el.play();paused=false;$('#pPause').textContent='⏸ إيقاف مؤقت';}else{el.pause();paused=true;$('#pPause').textContent='▶ كمّل';}}
       else{if(speechSynthesis.paused){speechSynthesis.resume();$('#pPause').textContent='⏸ إيقاف مؤقت';}else{speechSynthesis.pause();$('#pPause').textContent='▶ كمّل';}}},
     stop(){tok++;speechSynthesis.cancel();if(el){el.pause();el=null;}cache={};ui(false);$s('');}};})();
-function outBlock(){return `<section class="out" id="out" hidden><div class="outbar"><b id="outTitle"></b><span><button class="chip" id="bSpeak">${ic('speak')} اسمع</button><button class="chip" id="bCopy">نسخ</button><button class="chip" id="bPdf">PDF</button></span></div><div id="outBody" class="md"></div><div class="player"><button class="go" id="pPlay">🔊 استمع للشرح</button><div class="pctl" id="pCtl" hidden><button class="chip" id="pPause">⏸ إيقاف مؤقت</button><button class="chip" id="pStop">⏹ إنهاء</button></div><small id="pSt"></small></div></section><div id="err" class="err" hidden></div>`;}
+function outBlock(){return `<section class="out" id="out" hidden><div class="outbar"><b id="outTitle"></b><span><button class="chip" id="bSpeak">${ic('speak')} اسمع</button><button class="chip" id="bCopy">نسخ</button><button class="chip" id="bPdf">تحميل PDF</button></span></div><div id="outBody" class="md"></div><div class="player"><button class="go" id="pPlay">🔊 استمع للشرح</button><div class="pctl" id="pCtl" hidden><button class="chip" id="pPause">⏸ إيقاف مؤقت</button><button class="chip" id="pStop">⏹ إنهاء</button></div><small id="pSt"></small></div></section><div id="err" class="err" hidden></div>`;}
 function bindOut(){$('#bCopy').onclick=async()=>{try{await navigator.clipboard.writeText(last.md);toast('تم النسخ');}catch(e){}};
   $('#bPdf').onclick=()=>print();
   $('#bSpeak').onclick=()=>Aud.start();$('#pPlay').onclick=()=>Aud.start();$('#pPause').onclick=()=>Aud.pause();$('#pStop').onclick=()=>Aud.stop();}
@@ -194,14 +194,34 @@ const showErr=(m,retry)=>{const e=$('#err');e.textContent=m;e.hidden=!m;if(m&&re
 async function run(title,system,prompt,fl,wait){showErr('');if(!fl.length&&!prompt.trim())return showErr('ضيف ملف أو اكتب نص الأول.');
   busy(true,wait);try{let first=1;const t=await ask(system,parts(prompt,fl),false,x=>{if(first){first=0;busy(false);$('#outTitle').textContent=title;$('#out').hidden=false;$('#out').scrollIntoView({behavior:'smooth'});}$('#outBody').innerHTML=md(x);});showOut(title,t);addXP(10,'gen');}catch(e){showErr(e.message,()=>run(title,system,prompt,fl,wait));}finally{busy(false);}}
 // 1 sheet
-V.sheet=()=>{app.innerHTML=hint('حل شيت لحالة مريض','ارفع الحالة والشيت أو اكتبهم، وهيتملى الشيت على الحالة.')+`<div class="card">
- <label>الحالة (حالة تعليمية)</label><textarea id="c" rows="4" placeholder="اكتب الحالة هنا..."></textarea>${uploader('f1','ارفع صورة/ملف الحالة')}
- <label>الشيت المطلوب حله</label><textarea id="s" rows="4" placeholder="اكتب أسئلة الشيت أو ارفعه"></textarea>${uploader('f2','ارفع الشيت')}
- <button class="go" id="go">حل الشيت</button></div>`+outBlock();bindUp();bindOut();
- $('#go').onclick=()=>{const cs=$('#c').value,sh=$('#s').value;
+const cellH=v=>esc(v==null?'':v).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\n/g,'<br>');
+function sheetHTML(j){
+  return `<div class="sheetdoc" dir="auto"><h1 dir="auto">${esc(j.title||'الشيت المحلول')}</h1>${j.subtitle?`<h2 dir="auto">${esc(j.subtitle)}</h2>`:''}`+(j.sections||[]).map(sc=>{
+    let h=sc.heading?`<h3 dir="auto">${esc(sc.heading)}</h3>`:'';
+    if(sc.type==='table'&&sc.columns&&sc.rows)h+=`<div class="tw"><table><thead><tr>${sc.columns.map(c=>`<th dir="auto">${cellH(c)}</th>`).join('')}</tr></thead><tbody>${sc.rows.map(r=>`<tr>${(Array.isArray(r)?r:Object.values(r)).map((c,i)=>`<td dir="auto"${i===0&&!String(c||'').trim()?' class="e"':''}>${cellH(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+    else if(sc.fields)h+=`<div class="ff${sc.blank?' bl':''}">${sc.fields.map(f=>`<div class="fi" dir="auto"><span class="fl2">${cellH(f.label)}</span> <span class="fv">${cellH(f.value)}</span></div>`).join('')}</div>`;
+    else h+=`<div class="bx" dir="auto">${cellH(sc.text||'')}</div>`;return h;}).join('')+`</div>`;}
+function sheetMD(j){const q=v=>String(v==null?'':v).replace(/\|/g,'/').replace(/\n/g,' ');
+  return '# '+(j.title||'الشيت المحلول')+(j.subtitle?'\n\n'+j.subtitle:'')+'\n\n'+(j.sections||[]).map(sc=>{let h=sc.heading?'## '+sc.heading+'\n':'';
+  if(sc.type==='table'&&sc.columns&&sc.rows)h+='| '+sc.columns.map(q).join(' | ')+' |\n|'+sc.columns.map(()=>'---').join('|')+'|\n'+sc.rows.map(r=>'| '+(Array.isArray(r)?r:Object.values(r)).map(q).join(' | ')+' |').join('\n');
+  else if(sc.fields)h+=sc.fields.map(f=>'- '+f.label+' '+f.value).join('\n');else h+=(sc.text||'');return h;}).join('\n\n');}
+V.sheet=()=>{app.innerHTML=hint('حل الشيتات','٣ خطوات: الحالة، الشيت الفاضي، وأنا أرجعلك نفس الشيت متملي وجاهز PDF.')+`
+<div class="steps"><div class="step"><div class="sn1">1</div><div class="sb"><h3>الحالة</h3><p>اكتب الحالة أو ارفع صورة/PDF ليها</p>
+ <textarea id="c" rows="4" placeholder="اكتب الحالة هنا..."></textarea>${uploader('f1','ارفع ملف الحالة')}</div></div>
+<div class="step"><div class="sn1">2</div><div class="sb"><h3>الشيت الفاضي</h3><p>ارفع الشيت زي ما هو، هرجعه بنفس الأقسام والجداول وإجاباتك جواه</p>
+ <textarea id="s" rows="3" placeholder="أو اكتب أسئلة الشيت هنا..."></textarea>${uploader('f2','ارفع الشيت')}</div></div>
+<div class="step"><div class="sn1">3</div><div class="sb"><h3>حل</h3><button class="go" id="go">حل الشيت وطلّعه PDF</button><p class="sm">لو الملفات كبيرة اكتب أرقام الصفحات في الخانة فوق الزرار. الرد غالبا بياخد من 30 ثانية لدقيقتين، ولو عدّى دقيقتين هوقفه وأخليك تعيد.</p></div></div></div>`+outBlock();bindUp();bindOut();
+ $('#go').onclick=async()=>{const cs=$('#c').value,sh=$('#s').value;showErr('');
   if(!files.f1.length&&!cs.trim())return showErr('ضيف الحالة (نص أو ملف).');if(!files.f2.length&&!sh.trim())return showErr('ضيف الشيت (نص أو ملف).');
-  const p=`المطلوب: حل الشيت التمريضي بناء على حالة المريض.\n\nالحالة (نص): ${cs||'(في الملفات المرفقة، أول الملفات هي الحالة)'}\n\nالشيت (نص): ${sh||'(في الملفات المرفقة، آخر الملفات هي الشيت)'}\n\nالتعليمات: املا كل خانة في الشيت بنفس ترتيبه وعناوينه، بالاعتماد على بيانات الحالة فقط. لو معلومة مش موجودة في الحالة اكتب "غير مذكور في الحالة" ومتخترعش. استخدم جداول لو الشيت جداول. اكتب بالعربي مع المصطلحات الطبية بالإنجليزي. اختم بسطر: "للتدريب فقط، راجع الحل مع الدكتور". اكتب بتنسيق Markdown.`;
-  run('حل الشيت',BASE+' بتحل شيتات التمريض (تقييم، تشخيصات تمريضية NANDA، أهداف، تدخلات، تقييم) بدقة.',p,[...files.f1,...files.f2],'بحل الشيت...');};};
+  const p=`المطلوب: حل الشيت التمريضي بناء على حالة المريض.\n\nالحالة (نص): ${cs||'(في الملفات المرفقة، أول الملفات هي الحالة)'}\n\nالشيت (نص): ${sh||'(في الملفات المرفقة، آخر الملفات هي الشيت)'}\n\nالتعليمات: أعد إنتاج الشيت بنفس هيكله وترتيب أقسامه وعناوينه وأعمدة جداوله وبنفس لغته (لو الشيت إنجليزي اكتب الإجابات بالإنجليزي، ولو عربي اكتب بالعربي) واملا كل خانة بالاعتماد على بيانات الحالة فقط. لو معلومة مش موجودة في الحالة اكتب "-" في الخانة ومتخترعش. خانات اسم الطالب والمشرف والسكشن والجروب سيبها فاضية. اكتب القيم اللي ملاتها بين ** ** عشان تطلع بولد، وخلي كل خانة مختصرة ومباشرة. لو خانة فيها عناصر فرعية اكتبها سطر لكل عنصر بالشكل "- Temp: **36.9**". رجّع JSON فقط بالشكل: {"title":"عنوان الشيت","subtitle":"عنوان فرعي","sections":[{"type":"fields","blank":true,"fields":[{"label":"Student Name:","value":""}]},{"heading":"عنوان القسم","type":"fields","fields":[{"label":"Patient Name:","value":"**القيمة**"}]},{"type":"box","text":"Diagnosis: **...**"},{"heading":"عنوان القسم","type":"table","columns":["عمود1","عمود2"],"rows":[["","خلية"]]},{"heading":"عنوان القسم","type":"box","text":"**عنوان فرعي**\n- بند: -"}]}`;
+  const go=async()=>{showErr('');busy(true,'بجهز الشيت...');let n=0;
+   try{const t=await ask(BASE+' بتحل شيتات التمريض (تقييم، تشخيصات تمريضية NANDA، أهداف، تدخلات، تقييم) بدقة، وبترجع JSON فقط.',parts(p,[...files.f1,...files.f2]),true,x=>{n=x.length;setStage('الرد بيتكتب... '+n+' حرف');});
+    let j;try{j=JSON.parse(t.replace(/^\s*```(?:json)?|```\s*$/g,'').trim());}catch(e){j=null;}
+    if(!j||!Array.isArray(j.sections)){showOut('حل الشيت',t);addXP(10,'gen');return;}
+    const md=sheetMD(j);last={md,title:j.title||'حل الشيت'};$('#pgst').textContent='@page{size:A4;margin:16mm 14mm 18mm;@bottom-left{content:"'+String((j.title||'')+(j.subtitle?' — '+j.subtitle:'')).replace(/["\\\n]/g,' ')+'";font:10px sans-serif;color:#7a88a3}@bottom-right{content:"Page "counter(page)" / "counter(pages);font:10px sans-serif;color:#7a88a3}}';$('#outTitle').textContent=last.title;$('#outBody').innerHTML=sheetHTML(j);$('#out').hidden=false;$('#out').scrollIntoView({behavior:'smooth'});
+    const h=ls.get('zh',[]);h.unshift({t:last.title,m:md,d:Date.now()});ls.set('zh',h.slice(0,30));addXP(10,'gen');toast('الشيت جاهز. اضغط PDF للتحميل');
+   }catch(e){showErr(e.message,go);}finally{busy(false);}};
+  go();};};
 // 2 summary
 V.sum=()=>{app.innerHTML=hint('تلخيص كتاب لمذكرة','المذكرة بتتعمل من الكتاب اللي ترفعه بس. أي معلومة مش فيه مش هتتكتب.')+`<div class="card">${uploader('f3','ارفع الكتاب / الفصل')}
  <label>الجزء المطلوب (اختياري)</label><input type="text" id="part" placeholder="مثال: الفصل 3 / صفحة 20 إلى 45">
