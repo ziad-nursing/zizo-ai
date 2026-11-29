@@ -1,4 +1,4 @@
-const VER=29;
+const VER=30;
 (async()=>{try{const j=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();
  if(j.v!==VER&&sessionStorage.zv!==String(j.v)){sessionStorage.zv=String(j.v);
   const rs=await navigator.serviceWorker?.getRegistrations?.()||[];await Promise.all(rs.map(r=>r.unregister()));
@@ -32,7 +32,8 @@ function addXP(x,kind){const s=stats(),t=new Date().toDateString();
   if(s.last!==t){const y=new Date(Date.now()-864e5).toDateString();s.streak=s.last===y?s.streak+1:1;s.last=t;}
   s.xp+=x;if(kind==='gen')s.n++;ls.set('zs',s);return s;}
 const level=xp=>Math.floor(xp/100)+1;
-function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>t.hidden=true,2200);}
+const CLN=m=>String(m==null?'':m).replace(/gemini|google( ai)?( studio)?|generativelanguage/gi,'الخدمة');
+function toast(m){m=CLN(m);const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>t.hidden=true,2200);}
 // ---------- theme / chrome
 function theme(d){document.documentElement.dataset.theme=d?'dark':'';localStorage.zt=d?'1':'';$('meta[name=theme-color]').content=d?'#050d1c':'#0a1a33';}
 theme(!!localStorage.zt);
@@ -58,7 +59,10 @@ $('#btnSet').onclick=()=>{const c=cfg();$('#key').value=c.key;$('#model').value=
 $('#saveSet').onclick=()=>{localStorage.zk=$('#key').value.trim();localStorage.zm=$('#model').value.trim()||MODELS[0];toast('تم الحفظ');};
 let dip;addEventListener('beforeinstallprompt',e=>{e.preventDefault();dip=e;$('#btnInstall').hidden=false;});
 $('#btnInstall').onclick=()=>{if(dip){dip.prompt();dip=null;$('#btnInstall').hidden=true;}};
-let bt;const busy=(on,t)=>{$('#busy').hidden=!on;clearInterval(bt);if(t)$('#busyTxt').textContent=t;if(on){const st=Date.now(),sm=$('#busy small');const u=()=>sm.textContent='عدّى '+Math.round((Date.now()-st)/1000)+' ثانية. غالبا من 20 ثانية لدقيقتين، والكتب الكبيرة أطول. حدد الصفحات عشان أسرع.';u();bt=setInterval(u,1000);}};
+let bt,bp=0,bch=0,bht;const STEPS=['تجهيز الملفات','قراءة وتحليل المحتوى','كتابة الإجابة','تجهيز النتيجة'];
+const setPct=p=>{p=Math.max(bp,Math.min(100,Math.round(p)));bp=p;const f=$('#busyBar'),n=$('#busyPct');if(f)f.style.width=p+'%';if(n)n.textContent=p+'%';const k=p>=100?4:p>=93?3:p>=55?2:p>=20?1:0;const L=$('#busySteps');if(L)L.innerHTML=STEPS.map((t,i)=>'<div class="'+(i<k?'d':i===k?'r':'')+'"><em></em>'+t+'</div>').join('');};
+const chunkPct=(len,exp)=>{bch=1;setPct(20+72*(1-Math.exp(-len/(exp||5000))));};
+const busy=(on,t)=>{const was=!$('#busy').hidden;clearInterval(bt);clearTimeout(bht);if(t)$('#busyTxt').textContent=t;if(on){if(!was){bp=0;bch=0;setPct(0);}$('#busy').hidden=false;bt=setInterval(()=>{if(!bch)setPct(bp+(18-bp)*0.06+.2);},300);}else{if(was){setPct(100);bht=setTimeout(()=>{$('#busy').hidden=true;},220);}else $('#busy').hidden=true;}};
 // ---------- files
 const files={};
 function b64(b){return new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result.split(',')[1]);r.onerror=no;r.readAsDataURL(b);});}
@@ -88,9 +92,10 @@ function ensureSheet(){if($('#upSheet'))return;const d=document.createElement('d
 function sync(){const n=(files[curUp]||[]).length;const b=$('.up[data-for='+curUp+']');if(b){b.classList.toggle('has',n>0);b.querySelector('span').textContent=n?n+' ملف ✓':'';}
   const x=$('#ushN');if(x)x.textContent=n?n+' ملف جاهز':'لسه مفيش ملفات';}
 function bindUp(){ensureSheet();$$('.up').forEach(b=>b.onclick=()=>{curUp=b.dataset.for;sync();const d=$('#upSheet');d.hidden=false;requestAnimationFrame(()=>d.classList.add('on'));});}
+function boxify(){$$('.sb').forEach(sb=>{const ta=sb.querySelector('textarea');if(!ta||ta.parentNode.classList.contains('box'))return;const up=sb.querySelector('.up'),pg=sb.querySelector('.pg');const box=document.createElement('div');box.className='box';const bar=document.createElement('div');bar.className='bar';ta.before(box);box.appendChild(ta);box.appendChild(bar);if(up)bar.appendChild(up);const pw=document.createElement('div');pw.className='pgw';pw.innerHTML='<i>الصفحات (اختياري)</i>';if(pg){pg.placeholder='10-25';pw.appendChild(pg);}bar.appendChild(pw);});}
 // ---------- AI
 function parts(prompt,fl){const p=[];fl.forEach(f=>p.push(f.text!==undefined?{text:'[محتوى ملف]\n'+f.text}:{inline_data:{mime_type:f.mime,data:f.data}}));p.push({text:prompt});return p;}
-const setStage=t=>{const e=$('#busyTxt');if(e&&!$('#busy').hidden)e.textContent=t;};
+const setStage=t=>{t=CLN(t);const e=$('#busyTxt');if(e&&!$('#busy').hidden)e.textContent=t;};
 let pdfLib;
 async function trimPdf(ps){
   const inp=[...document.querySelectorAll('.pg')].map(x=>x.value.trim()).find(Boolean);if(!inp)return ps;
@@ -111,12 +116,12 @@ async function trimPdf(ps){
 async function ask(system,ps,json,onChunk){
   const c=cfg();
   if(API&&localStorage.zp!=='1'){profPrompt();throw new Error('سجّل بياناتك الأول (الاسم والفرقة والإيميل) وبعدين كمل.');}
-  if(!via()){$('#key').value='';$('#model').value=c.model;$('#dlg').showModal();throw new Error('ضيف مفتاح Gemini الأول: الصقه في الخانة اللي فتحتلك واضغط حفظ، وبعدين جرب تاني.');}
+  if(!via()){$('#key').value='';$('#model').value=c.model;$('#dlg').showModal();throw new Error('ضيف مفتاح الخدمة الأول: الصقه في الخانة اللي فتحتلك واضغط حفظ، وبعدين جرب تاني.');}
   setStage('بجهز الملفات...');ps=await trimPdf(ps);
   const tot=ps.reduce((n,x)=>n+(x.inline_data?x.inline_data.data.length:0),0);
   if(tot>14e6)throw new Error('الملفات كبيرة قوي ('+Math.round(tot*.75/1e6)+' ميجا). اكتب أرقام الصفحات المطلوبة أو ارفع ملفات أصغر.');
   let ctl,tm,idle=false;const arm=ms=>{clearTimeout(tm);tm=setTimeout(()=>{idle=true;ctl.abort();},ms);};
-  setStage('بكلم Gemini...');
+  setStage('جاري التجهيز...');
   const stream=!!onChunk;let r,j={};
   const list=[c.model,...MODELS.filter(x=>x!==c.model)];
   try{
@@ -137,7 +142,7 @@ async function ask(system,ps,json,onChunk){
   }catch(e){clearTimeout(tm);throw new Error(idle?'الرد اتأخر أكتر من دقيقتين فوقفته. غالبا الملفات كبيرة أو الشبكة ضعيفة. صغّر الملفات أو حدد الصفحات واضغط إعادة المحاولة.':'مفيش اتصال بالإنترنت أو الخدمة مش متاحة. جرب تاني.');}
   if(!r.ok){clearTimeout(tm);}
   if(!r.ok){const msg=((j.error||{}).message||'');
-    if((r.status===400||r.status===403)&&/API key|api_key|permission/i.test(msg))throw new Error('المفتاح مش مقبول. تأكد إنك نسخته كامل وبدون مسافات، وحطه تاني من زر مفتاح Gemini.');
+    if((r.status===400||r.status===403)&&/API key|api_key|permission/i.test(msg))throw new Error('المفتاح مش مقبول. تأكد إنك نسخته كامل وبدون مسافات، وحطه تاني من زر المفتاح.');
     if(via()==='api'&&r.status===403){localStorage.removeItem('zp');profPrompt();throw new Error(msg||'سجّل بياناتك الأول.');}
     if(via()==='api'&&msg&&(r.status===429||r.status===413))throw new Error(msg);
     if(r.status===429)throw new Error('وصلت للحد اليومي أو السريع للمفتاح. استنى دقيقة وجرب تاني.');
@@ -167,7 +172,7 @@ function md(src){const L=src.replace(/\r/g,'').split('\n');let h='',i=0,list=nul
 // ---------- router
 const app=$('#app');let view='home';
 // ---------- account (shared server) ----------
-function keyLabel(){if(!API)return '🔑 حط مفتاح Gemini هنا (مرة واحدة)';
+function keyLabel(){if(!API)return '🔑 حط المفتاح هنا (مرة واحدة)';
   if(cfg().key)return '🔑 بتستخدم مفتاحك الخاص · اضغط هنا للتحويل لوضع من غير مفتاح';
   const q=ls.get('zq',null);return '⚡ شغال من غير مفتاح'+(q?' · باقي '+Math.max(0,q.l-q.u)+' طلب النهاردة':'')+' · مفتاحك الخاص اختياري';}
 function go(v,arg){try{Aud.stop();}catch(e){speechSynthesis&&speechSynthesis.cancel();}view=v;if(!['home','hist'].includes(v)&&V[v])localStorage.zlast=v;$('#back').hidden=v==='home';(V[v]||V.home)(arg);scrollTo(0,0);navMark();}
@@ -226,12 +231,12 @@ const Aud=(()=>{let tok=0,idx=0,chunks=[],cache={},abort=null,cur=null,mode='',p
   async function run(from){const my=++tok;let useGem=!!via();abort=new AbortController();const sg=abort.signal;
     const get=i=>cache[i]||(cache[i]=gem(chunks[i],cfg().key,sg));
     for(let i=from;i<chunks.length;i++){if(my!==tok)return;idx=i;
-      $s('جاري التشغيل '+(i+1)+' من '+chunks.length+(useGem?' (صوت Gemini)':' (صوت الجهاز)'));
+      $s('جاري التشغيل '+(i+1)+' من '+chunks.length+(useGem?' (صوت ZIZO)':' (صوت الجهاز)'));
       if(useGem){const blob=await get(i);if(my!==tok)return;
         if(i+1<chunks.length)get(i+1);
         if(blob){mode='gem';const url=URL.createObjectURL(blob);au.src=url;
           await wait(ok=>{au.onended=ok;au.onerror=ok;au.play().catch(ok);});URL.revokeObjectURL(url);continue;}
-        useGem=false;toast('صوت Gemini مش متاح دلوقتي، هقرأ بصوت الجهاز.');$s('جاري التشغيل (صوت الجهاز)');}
+        useGem=false;toast('الصوت الذكي مش متاح دلوقتي، هقرأ بصوت الجهاز.');$s('جاري التشغيل (صوت الجهاز)');}
       mode='sys';await wait(ok=>{const u=new SpeechSynthesisUtterance(chunks[i]);u.lang=lang(chunks[i]);u.rate=.95;u.onend=ok;u.onerror=ok;speechSynthesis.speak(u);});}
     if(my===tok){ui(false);$s('خلص');}}
   function stop(){tok++;paused=false;if(abort){try{abort.abort();}catch(e){}abort=null;}cache={};killAudio();hush();setTimeout(hush,60);const c=cur;cur=null;if(c)c();ui(false);$s('');}
@@ -285,7 +290,7 @@ function bindOut(){$('#bCopy').onclick=async()=>{try{await navigator.clipboard.w
   $('#bSpeak').onclick=()=>Aud.start();$('#pPlay').onclick=()=>Aud.start();$('#pPause').onclick=()=>Aud.pause();$('#pStop').onclick=()=>Aud.stop();}
 function showOut(title,text,save=true){last={md:text,title};$('#outTitle').textContent=title;$('#outBody').innerHTML=md(text);$('#out').hidden=false;$('#out').scrollIntoView({behavior:'smooth'});
   if(save){const h=ls.get('zh',[]);h.unshift({t:title,m:text,d:Date.now()});ls.set('zh',h.slice(0,30));}}
-const showErr=(m,retry)=>{const e=$('#err');e.textContent=m;e.hidden=!m;if(m&&retry){const b=document.createElement('button');b.className='go';b.textContent='إعادة المحاولة';b.style.marginTop='10px';b.onclick=retry;e.appendChild(b);}};
+const showErr=(m,retry)=>{m=CLN(m);const e=$('#err');e.textContent=m;e.hidden=!m;if(m&&retry){const b=document.createElement('button');b.className='go';b.textContent='إعادة المحاولة';b.style.marginTop='10px';b.onclick=retry;e.appendChild(b);}};
 async function run(title,system,prompt,fl,wait){showErr('');if(!fl.length&&!prompt.trim())return showErr('ضيف ملف أو اكتب نص الأول.');
   busy(true,wait);try{let first=1;const t=await ask(system,parts(prompt,fl),false,x=>{if(first){first=0;busy(false);$('#outTitle').textContent=title;$('#out').hidden=false;$('#out').scrollIntoView({behavior:'smooth'});}$('#outBody').innerHTML=md(x);});showOut(title,t);addXP(10,'gen');}catch(e){showErr(e.message,()=>run(title,system,prompt,fl,wait));}finally{busy(false);}}
 // 1 sheet
@@ -305,12 +310,12 @@ V.sheet=()=>{app.innerHTML=hint('حل الشيتات','٣ خطوات: الحال
  <textarea id="c" rows="4" placeholder="اكتب الحالة هنا..."></textarea>${uploader('f1','ارفع ملف الحالة')}</div></div>
 <div class="step"><div class="sn1">2</div><div class="sb"><h3>الشيت الفاضي</h3><p>ارفع الشيت زي ما هو، هرجعه بنفس الأقسام والجداول وإجاباتك جواه</p>
  <textarea id="s" rows="3" placeholder="أو اكتب أسئلة الشيت هنا..."></textarea>${uploader('f2','ارفع الشيت')}</div></div>
-<div class="step"><div class="sn1">3</div><div class="sb"><h3>حل</h3><button class="go" id="go">حل الشيت وطلّعه PDF</button><p class="sm">لو الملفات كبيرة اكتب أرقام الصفحات في الخانة فوق الزرار. الرد غالبا بياخد من 30 ثانية لدقيقتين، ولو عدّى دقيقتين هوقفه وأخليك تعيد.</p></div></div></div>`+outBlock();bindUp();bindOut();
+<div class="step"><div class="sn1">3</div><div class="sb"><h3>حل</h3><button class="go" id="go">حل الشيت وطلّعه PDF</button><p class="sm">لو الملفات كبيرة اكتب أرقام الصفحات في الخانة فوق الزرار. الرد غالبا بياخد من 30 ثانية لدقيقتين، ولو عدّى دقيقتين هوقفه وأخليك تعيد.</p></div></div></div>`+outBlock();bindUp();bindOut();boxify();
  $('#go').onclick=async()=>{const cs=$('#c').value,sh=$('#s').value;showErr('');
   if(!files.f1.length&&!cs.trim())return showErr('ضيف الحالة (نص أو ملف).');if(!files.f2.length&&!sh.trim())return showErr('ضيف الشيت (نص أو ملف).');
   const p=`المطلوب: حل الشيت التمريضي بناء على حالة المريض.\n\nالحالة (نص): ${cs||'(في الملفات المرفقة، أول الملفات هي الحالة)'}\n\nالشيت (نص): ${sh||'(في الملفات المرفقة، آخر الملفات هي الشيت)'}\n\nالتعليمات: أعد إنتاج الشيت بنفس هيكله وترتيب أقسامه وعناوينه وأعمدة جداوله وبنفس لغته (لو الشيت إنجليزي اكتب الإجابات بالإنجليزي، ولو عربي اكتب بالعربي) واملا كل قسم وكل خانة في الشيت من غير ما تسيب حاجة فاضية، بأسلوب تعليمي وتفكير إكلينيكي مبني على الحالة ونوع المرض (أسباب، علامات، تحاليل، أدوية ودواعيها، رعاية تمريضية وسببها). المعلومات اللي في الحالة اكتبها زي ما هي، واللي مش مذكورة وبتتوقع من المرض اكتبها بعبارة قصيرة وحط جنبها "(متوقع حسب المرض)". متخترعش أرقام أو قيم تحاليل مش في الحالة، واكتب "-" بس لو الخانة مش منطقية للحالة. خانات اسم الطالب والمشرف والسكشن والجروب سيبها فاضية. اكتب القيم اللي ملاتها بين ** ** عشان تطلع بولد، وخلي كل خانة مختصرة ومباشرة. لو خانة فيها عناصر فرعية اكتبها سطر لكل عنصر بالشكل "- Temp: **36.9**". رجّع JSON فقط بالشكل: {"title":"عنوان الشيت","subtitle":"عنوان فرعي","sections":[{"type":"fields","blank":true,"fields":[{"label":"Student Name:","value":""}]},{"heading":"عنوان القسم","type":"fields","fields":[{"label":"Patient Name:","value":"**القيمة**"}]},{"type":"box","text":"Diagnosis: **...**"},{"heading":"عنوان القسم","type":"table","columns":["عمود1","عمود2"],"rows":[["","خلية"]]},{"heading":"عنوان القسم","type":"box","text":"**عنوان فرعي**\n- بند: -"}]}`;
   const go=async()=>{showErr('');busy(true,'بجهز الشيت...');let n=0;
-   try{const t=await ask(BASE+' بتحل شيتات التمريض (تقييم، تشخيصات تمريضية NANDA، أهداف، تدخلات، تقييم) بدقة، وبترجع JSON فقط.',parts(p,[...files.f1,...files.f2]),true,x=>{n=x.length;setStage('الرد بيتكتب... '+n+' حرف');});
+   try{const t=await ask(BASE+' بتحل شيتات التمريض (تقييم، تشخيصات تمريضية NANDA، أهداف، تدخلات، تقييم) بدقة، وبترجع JSON فقط.',parts(p,[...files.f1,...files.f2]),true,x=>{n=x.length;chunkPct(n,5000);});
     let j;try{j=JSON.parse(t.replace(/^\s*```(?:json)?|```\s*$/g,'').trim());}catch(e){j=null;}
     if(!j||!Array.isArray(j.sections)){showOut('حل الشيت',t);addXP(10,'gen');return;}
     const md=sheetMD(j);last={md,title:j.title||'حل الشيت'};$('#pgst').textContent='@page{size:A4;margin:16mm 14mm 18mm;@bottom-left{content:"'+String((j.title||'')+(j.subtitle?' — '+j.subtitle:'')).replace(/["\\\n]/g,' ')+'";font:10px sans-serif;color:#7a88a3}@bottom-right{content:"Page "counter(page)" / "counter(pages);font:10px sans-serif;color:#7a88a3}}';$('#outTitle').textContent=last.title;$('#outBody').innerHTML=sheetHTML(j);$('#out').hidden=false;$('#out').scrollIntoView({behavior:'smooth'});
@@ -476,7 +481,7 @@ Object.assign(P,{
  mic:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6"/>'});
 const pj=t=>JSON.parse(String(t).replace(/^\s*```(?:json)?|```\s*$/g,'').trim());
 const stopErr=m=>/حصة|الحد اليومي|سجّل|مفتاح|وصلت|استهلكت|انتهت|الشبكة دي/.test(m||'');
-async function askJ(sys,fl,prompt){let last;window.ZT1=75000;for(let a=0;a<2;a++){try{return pj(await ask(sys,parts(prompt,fl),true,x=>setStage('الرد بيتكتب... '+x.length+' حرف')));}catch(e){if(stopErr(e.message))throw e;last=e;}}throw last;}
+async function askJ(sys,fl,prompt,onp){let last;window.ZT1=75000;for(let a=0;a<2;a++){try{return pj(await ask(sys,parts(prompt,fl),true,x=>{if(onp)onp(x.length);else chunkPct(x.length,4500);}));}catch(e){if(stopErr(e.message))throw e;last=e;}}throw last;}
 function upBtn(id,label){files[id]=files[id]||[];const n=files[id].length;return `<button class="up ${n?'has':''}" data-for="${id}">${ic('up')}<b>${label}</b><span>${n?n+' ملف ✓':''}</span></button>`;}
 // ---------- memo PDF engine loader
 let ZM_F=null;
@@ -493,16 +498,17 @@ const SYS_MEMO=BASE+' بتحول الكتب والمحاضرات لمذكرات 
 function okUnit(j){return j&&!j.skip&&(Array.isArray(j.sections)&&j.sections.length);}
 function pickUnit(j){return{en:String(j.en||'').trim(),ar:String(j.ar||'').trim(),sections:(j.sections||[]).map(s=>({h:s.h||'',en:[].concat(s.en||[]).filter(Boolean),ar:[].concat(s.ar||[]).filter(Boolean)})),key:[].concat(j.key||[]).filter(Boolean),terms:(j.terms||[]).filter(t=>t&&t.en),recap:[].concat(j.recap||[]).filter(Boolean),quiz:(j.quiz||[]).filter(q=>q&&q.q&&Array.isArray(q.o)&&q.o.length>1)};}
 // ---------- generic pipeline UI
-function pipeUI(){return `<div id="mProg" class="mprog" hidden><div class="mbar"><i id="mBar"></i></div><p id="mSt" class="msg"></p><div id="mRows"></div>
+function pipeUI(){return `<div id="mProg" class="mprog" hidden><div class="mtop"><b>تقدّم الشغل</b><span id="mPc">0%</span></div><div class="mbar"><i id="mBar"></i></div><p id="mSt" class="msg"></p><div id="mRows"></div>
  <div class="two"><button class="go" id="mDl" disabled>تحميل PDF</button><button class="go warnb" id="mStop">إيقاف</button></div><div id="mShare"></div><p class="sm" id="mInfo"></p></div><div id="err" class="err" hidden></div>`;}
 async function runPipe(opt){ // opt:{title,subtitle,kind,jobs:[{label,pages,get:async()=>fl,prompt}],pool}
   const jobs=opt.jobs,res=new Array(jobs.length),state=jobs.map(()=>0);let stop=false,doneN=0,pdfBytes=0;
   $('#mProg').hidden=false;$('#mRows').innerHTML=jobs.map((j,i)=>`<div class="mrow" id="mr${i}"><span class="dot"></span><b>${esc(j.label)}</b><small>في الانتظار</small></div>`).join('');
-  const bar=()=>{$('#mBar').style.width=Math.round(doneN/jobs.length*100)+'%';$('#mSt').textContent='خلصت '+doneN+' من '+jobs.length+' وحدة';};bar();
+  let fin=false,cache=null,cacheN=-1;const fr=jobs.map(()=>0);const bar=()=>{const part=state.reduce((a,x,i)=>a+(x===1?fr[i]:0),0);const pc=Math.min(fin?100:96,Math.round((doneN+part)/jobs.length*100));$('#mBar').style.width=pc+'%';$('#mProg').style.setProperty('--n',jobs.length);$('#mPc').textContent=pc+'%';$('#mSt').textContent='خلصت '+doneN+' من '+jobs.length+' وحدة';};bar();
   const setR=(i,cls,t)=>{const r=$('#mr'+i);if(r){r.className='mrow '+cls;r.querySelector('small').textContent=t;}};
   $('#mStop').onclick=()=>{stop=true;$('#mStop').disabled=true;$('#mSt').textContent='بوقف بعد الوحدات الشغالة دلوقتي...';};
   const dl=$('#mDl');dl.disabled=true;
-  const build=async()=>{const us=res.filter(Boolean).map((u,i)=>u);return await memoPDF({title:opt.title,subtitle:opt.subtitle,kind:opt.kind,author:localStorage.zname||'',date:new Date().toISOString().slice(0,10),units:us});};
+  const build0=async()=>{const us=res.filter(Boolean).map((u,i)=>u);return await memoPDF({title:opt.title,subtitle:opt.subtitle,kind:opt.kind,author:localStorage.zname||'',date:new Date().toISOString().slice(0,10),units:us});};
+  const build=async()=>{const n=res.filter(Boolean).length;if(cache&&cacheN===n)return cache;cache=await build0();cacheN=n;return cache;};
   dl.onclick=async()=>{dl.disabled=true;const old=dl.textContent;dl.textContent='بجهز الملف...';
     try{const b=await build();const blob=new Blob([b],{type:'application/pdf'});const name='ZIZO-'+(opt.kind==='lecture'?'lecture':'memo')+'-'+new Date().toISOString().slice(0,10)+'.pdf';
       const f=new File([blob],name,{type:'application/pdf'});const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);
@@ -512,15 +518,18 @@ async function runPipe(opt){ // opt:{title,subtitle,kind,jobs:[{label,pages,get:
     }catch(e){showErr('معرفتش أجهز الملف: '+(e.message||'')+' (محتاج إنترنت أول مرة).',()=>dl.click());}
     dl.textContent=old;dl.disabled=false;};
   let fatal='';
-  const pass=async list=>{let next=0;state.forEach((x,i)=>{if(list.includes(i)&&x===3){state[i]=0;doneN--;}});bar();
+  const pass=async list=>{let next=0;fin=false;state.forEach((x,i)=>{if(list.includes(i)&&x===3){state[i]=0;doneN--;}});bar();
     const worker=async()=>{for(;;){if(stop||fatal)return;const q=next++;if(q>=list.length)return;const i=list[q];state[i]=1;setR(i,'run','شغال...');
-      try{const fl=await jobs[i].get();const j=await askJ(SYS_MEMO,fl,jobs[i].prompt);
+      try{const fl=await jobs[i].get();fr[i]=0;const j=await askJ(SYS_MEMO,fl,jobs[i].prompt,n=>{fr[i]=Math.min(.95,1-Math.exp(-n/3500));bar();});
         if(okUnit(j)){res[i]=pickUnit(j);setR(i,'ok',(res[i].en||res[i].ar||'تم'));}else setR(i,'skip','متخطي (مفيهوش محتوى)');
         state[i]=2;doneN++;bar();dl.disabled=!res.some(Boolean);}
       catch(e){state[i]=3;setR(i,'bad','فشل: '+(e.message||'').slice(0,60));doneN++;bar();if(stopErr(e.message)){fatal=e.message;}}}};
     await Promise.all(Array.from({length:opt.pool||2},worker));
     const bad=state.map((s,i)=>s===3?i:-1).filter(i=>i>=0),unrun=state.filter(s=>s===0).length;
     $('#mStop').hidden=true;
+    $('#mSt').textContent=(fatal?fatal+' ':'')+(stop?'اتوقفت. ':'')+'خلصت '+res.filter(Boolean).length+' وحدة جاهزة'+(bad.length?'، و '+bad.length+' فشلت':'')+(unrun?'، و '+unrun+' ما اتعملوش':'')+'.';
+    if(res.some(Boolean)&&!fatal&&!stop){try{$('#mSt').textContent='بجهز الملف...';await build();}catch(e){}}
+    fin=true;bar();if(!bad.length||res.some(Boolean))$('#mSt').textContent=$('#mSt').textContent.replace('بجهز الملف...','');
     $('#mSt').textContent=(fatal?fatal+' ':'')+(stop?'اتوقفت. ':'')+'خلصت '+res.filter(Boolean).length+' وحدة جاهزة'+(bad.length?'، و '+bad.length+' فشلت':'')+(unrun?'، و '+unrun+' ما اتعملوش':'')+'.';
     if(res.some(Boolean)){dl.disabled=false;if(!pass.t){pass.t=1;addXP(20,'gen');toast('المذكرة جاهزة للتحميل');}}
     const old=$('#mRetry');if(old)old.remove();

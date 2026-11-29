@@ -8,9 +8,9 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=29">
+<link rel="stylesheet" href="style.css?v=30">
 <style id="pgst"></style>
-<script>(function(){var V=29;try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){if(j.v!==V&&sessionStorage.zv!==String(j.v)){sessionStorage.zv=String(j.v);(navigator.serviceWorker?navigator.serviceWorker.getRegistrations():Promise.resolve([])).then(function(rs){return Promise.all(rs.map(function(r){return r.unregister()}))}).then(function(){return caches.keys()}).then(function(ks){return Promise.all(ks.filter(function(k){return k!=='zizo-cdn'}).map(function(k){return caches.delete(k)}))}).then(function(){location.reload()})}}).catch(function(){})}catch(e){}})();</script>
+<script>(function(){var V=30;try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){if(j.v!==V&&sessionStorage.zv!==String(j.v)){sessionStorage.zv=String(j.v);(navigator.serviceWorker?navigator.serviceWorker.getRegistrations():Promise.resolve([])).then(function(rs){return Promise.all(rs.map(function(r){return r.unregister()}))}).then(function(){return caches.keys()}).then(function(ks){return Promise.all(ks.filter(function(k){return k!=='zizo-cdn'}).map(function(k){return caches.delete(k)}))}).then(function(){location.reload()})}}).catch(function(){})}catch(e){}})();</script>
 </head>
 <body>
 <div id="splash"><div class="sp-logo"></div><b>ZIZO <em>AI</em></b><div class="sp-bar"><i></i></div></div>
@@ -21,13 +21,13 @@
 </header>
 <div class="warn"><i id="wi"></i><span>للتدريب والمذاكرة فقط. ماترفعش بيانات مريض حقيقي (اسم، رقم، صور). استخدم حالات تعليمية. والإجابات لازم تتراجع مع الدكتور.</span></div>
 <main id="app"></main>
-<div id="busy" class="busy" hidden><div class="spin"></div><span id="busyTxt"></span><small></small></div>
+<div id="busy" class="busy" hidden><div class="bcard"><div class="btop"><b id="busyTxt"></b><span id="busyPct">0%</span></div><div class="bbar"><i id="busyBar"></i></div><div class="bsteps" id="busySteps"></div><small>الملف بيكون جاهز أول ما الشريط يوصل ١٠٠٪</small></div></div>
 <div id="toast" class="toast" hidden></div>
 <dialog id="dlg">
   <form method="dialog">
     <h3>الإعدادات</h3>
-    <p class="hint">التطبيق محتاج مفتاح Gemini (مجاني من Google AI Studio). بيتحفظ على جهازك بس.</p>
-    <label>مفتاح Gemini</label>
+    <p class="hint">التطبيق محتاج مفتاح الخدمة. بيتحفظ على جهازك بس.</p>
+    <label>المفتاح</label>
     <input type="password" id="key" placeholder="AIza..." dir="ltr" autocomplete="off">
     <label>الموديل</label>
     <input type="text" id="model" dir="ltr" value="gemini-3.8-flash">
@@ -44,6 +44,6 @@
     <p class="err" id="pErr"></p>
     <menu><button type="button" class="go" id="pSave">حفظ وابدأ</button></menu></div>
 </dialog>
-<script src="app.js?v=29"></script>
+<script src="app.js?v=30"></script>
 </body>
 </html>
