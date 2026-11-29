@@ -92,12 +92,12 @@ V.home=()=>{const s=stats();
   const tiles=[['sheet','حل الشيتات','املا الشيت على الحالة','sheet'],['sum','تلخيص كتاب','مذكرة من الكتاب بس','sum'],['exp','شرح محاضرة','زي الدكتور عربي وEnglish','exp'],
    ['cards','فلاش كاردز','بطاقات مراجعة من كتابك','cards'],['quiz','اختبرني','أسئلة MCQ من الكتاب','quiz'],['calc','حاسبات','جرعات، محاليل، نقط','calc'],
    ['abbr','اختصارات طبية','ابحث وراجع','abbr'],['hist','سجلي','كل اللي عملته','hist']];
-  app.innerHTML=`<section class="hero"><p class="hi">أهلا يا دكتور</p><h1>ذاكر أسرع <em>بذكاء</em></h1>
+  app.innerHTML=`<button class="keybtn" id="keyGo">🔑 حط مفتاح Gemini هنا (مرة واحدة)</button><section class="hero"><p class="hi">أهلا يا دكتور</p><h1>ذاكر أسرع <em>بذكاء</em></h1>
    <div class="stats"><div>${ic('fire')}<b>${s.streak}</b><small>يوم متتالي</small></div><div>${ic('star')}<b>${s.xp}</b><small>نقطة XP</small></div><div><b>${level(s.xp)}</b><small>المستوى</small></div></div>
    <div class="lv"><i style="width:${s.xp%100}%"></i></div></section>
    <div class="grid">${tiles.map((t,i)=>`<button class="tile t${i%4}" data-go="${t[0]}"><span class="ti">${ic(t[3])}</span><b>${t[1]}</b><small>${t[2]}</small></button>`).join('')}</div>
    <p class="foot">كل الأدوات بتعتمد على ملفاتك أنت. مفيش حاجة بتتحفظ على سيرفر.</p>`;
-  $$('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));};
+  $$('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));$('#keyGo').onclick=()=>$('#btnSet').click();};
 // generic output
 let last={md:'',title:''};
 function outBlock(){return `<section class="out" id="out" hidden><div class="outbar"><b id="outTitle"></b><span><button class="chip" id="bSpeak">${ic('speak')} اسمع</button><button class="chip" id="bCopy">نسخ</button><button class="chip" id="bPdf">PDF</button></span></div><div id="outBody" class="md"></div></section><div id="err" class="err" hidden></div>`;}
