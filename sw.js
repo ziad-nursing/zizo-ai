@@ -1,4 +1,4 @@
-const C='zizo-v15',F=['./','index.html','style.css','app.js','manifest.webmanifest','icon-192.png'];
+const C='zizo-v16',F=['./','index.html','style.css','app.js','manifest.webmanifest','icon-192.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F)).then(()=>self.skipWaiting())));
 self.addEventListener('install',e=>e.waitUntil(caches.open('zizo-cdn').then(c=>Promise.allSettled(['https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js','https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js'].map(u=>c.add(u))))));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C&&x!=='zizo-cdn').map(x=>caches.delete(x)))).then(()=>self.clients.claim())));

@@ -131,7 +131,7 @@ function md(src){const L=src.replace(/\r/g,'').split('\n');let h='',i=0,list=nul
     i++;}close();return h;}
 // ---------- router
 const app=$('#app');let view='home';
-function go(v,arg){speechSynthesis&&speechSynthesis.cancel();view=v;$('#back').hidden=v==='home';(V[v]||V.home)(arg);scrollTo(0,0);}
+function go(v,arg){try{Aud.stop();}catch(e){speechSynthesis&&speechSynthesis.cancel();}view=v;$('#back').hidden=v==='home';(V[v]||V.home)(arg);scrollTo(0,0);}
 $('#back').onclick=()=>go('home');
 const hint=(t,b)=>`<div class="ph"><h2>${t}</h2><p class="hint">${b}</p></div>`;
 const V={};
@@ -148,42 +148,52 @@ V.home=()=>{const s=stats();
 // generic output
 let last={md:'',title:''};
 // ---------- listen (Gemini TTS, fallback browser voice)
-const Aud=(()=>{let tok=0,el=null,paused=false,mode='',cache={};
+const Aud=(()=>{let tok=0,idx=0,chunks=[],cache={},abort=null,cur=null,mode='',paused=false;
+  const au=new Audio();au.preload='auto';
+  const SIL='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
   const $s=t=>{const e=$('#pSt');if(e)e.textContent=t||'';};
   const ui=on=>{const c=$('#pCtl');if(c)c.hidden=!on;const b=$('#pPlay');if(b)b.hidden=on;const p=$('#pPause');if(p)p.textContent='⏸ إيقاف مؤقت';};
   const clean=t=>t.replace(/```[\s\S]*?```/g,' ').replace(/[#*`>|_~]/g,' ').replace(/^\s*[-•]\s+/gm,'').replace(/\n{2,}/g,'. ').replace(/\s+/g,' ').trim();
-  const split=t=>{const out=[];let cur='';for(const sn of t.split(/(?<=[.!؟?!۔\n])\s+/)){if((cur+' '+sn).length>700&&cur){out.push(cur);cur=sn;}else cur=cur?cur+' '+sn:sn;}if(cur)out.push(cur);return out.flatMap(x=>{const r=[];while(x.length>900){r.push(x.slice(0,900));x=x.slice(900);}r.push(x);return r;});};
+  const split=t=>{const out=[];let c='';for(const sn of t.split(/(?<=[.!؟?!۔\n])\s+/)){if((c+' '+sn).length>700&&c){out.push(c);c=sn;}else c=c?c+' '+sn:sn;}if(c)out.push(c);return out.flatMap(x=>{const r=[];while(x.length>900){r.push(x.slice(0,900));x=x.slice(900);}r.push(x);return r;});};
   function wav(b64,mime){const bin=atob(b64),n=bin.length,u=new Uint8Array(n);for(let i=0;i<n;i++)u[i]=bin.charCodeAt(i);
     if(/wav/i.test(mime||'')||(u[0]===82&&u[1]===73&&u[2]===70))return new Blob([u],{type:'audio/wav'});
     const rate=+((/rate=(\d+)/.exec(mime||''))||[0,24000])[1],h=new DataView(new ArrayBuffer(44));const w=(o,t)=>[...t].forEach((c,i)=>h.setUint8(o+i,c.charCodeAt(0)));
     w(0,'RIFF');h.setUint32(4,36+n,true);w(8,'WAVE');w(12,'fmt ');h.setUint32(16,16,true);h.setUint16(20,1,true);h.setUint16(22,1,true);h.setUint32(24,rate,true);h.setUint32(28,rate*2,true);h.setUint16(32,2,true);h.setUint16(34,16,true);w(36,'data');h.setUint32(40,n,true);
     return new Blob([h,u],{type:'audio/wav'});}
-  async function gem(text,key){
+  async function gem(text,key,signal){
     const H={'Content-Type':'application/json','x-goog-api-key':key};
     for(const m of ['gemini-3.8-flash-tts','gemini-3.8-flash-lite-tts']){
-      try{let r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`,{method:'POST',headers:H,body:JSON.stringify({contents:[{parts:[{text}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:'Kore'}}}}})});
+      try{let r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`,{method:'POST',headers:H,signal,body:JSON.stringify({contents:[{parts:[{text}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:'Kore'}}}}})});
         if(r.ok){const j=await r.json();const pt=((((j.candidates||[])[0]||{}).content||{}).parts||[]).find(x=>x.inlineData||x.inline_data);const d=pt&&(pt.inlineData||pt.inline_data);if(d&&d.data)return wav(d.data,d.mimeType||d.mime_type);}
-        r=await fetch('https://generativelanguage.googleapis.com/v1beta/interactions',{method:'POST',headers:H,body:JSON.stringify({model:m,input:[{type:'user_input',content:[{type:'text',text}]}],response_format:{type:'audio'},generation_config:{speech_config:[{voice:'Kore'}]}})});
+        r=await fetch('https://generativelanguage.googleapis.com/v1beta/interactions',{method:'POST',headers:H,signal,body:JSON.stringify({model:m,input:[{type:'user_input',content:[{type:'text',text}]}],response_format:{type:'audio'},generation_config:{speech_config:[{voice:'Kore'}]}})});
         if(r.ok){const j=await r.json();let d=null;(function f(o){if(d||!o||typeof o!=='object')return;if(typeof o.data==='string'&&o.data.length>200&&(o.type==='audio'||/audio/.test(o.mime_type||'')))d=o;else Object.values(o).forEach(f);})(j);if(d)return wav(d.data,d.mime_type);}
-      }catch(e){}}
+      }catch(e){if(signal&&signal.aborted)return null;}}
     return null;}
   const lang=t=>/[\u0600-\u06FF]/.test(t)?'ar-EG':'en-US';
-  function say(text,my){return new Promise(ok=>{const u=new SpeechSynthesisUtterance(text);u.lang=lang(text);u.rate=.95;u.onend=ok;u.onerror=ok;speechSynthesis.speak(u);});}
-  async function run(chunks,from){const my=++tok;mode=$('#pSt')&&cache.k?'':'';let useGem=!!cfg().key;let nxt=null;
-    const get=i=>cache[i]||(cache[i]=gem(chunks[i],cfg().key));
-    for(let i=from;i<chunks.length;i++){if(my!==tok)return;
+  const hush=()=>{try{speechSynthesis.cancel();}catch(e){}};
+  const killAudio=()=>{try{au.onended=null;au.onerror=null;au.pause();au.removeAttribute('src');au.load();}catch(e){}};
+  const wait=f=>new Promise(ok=>{cur=ok;f(ok);});
+  async function run(from){const my=++tok;let useGem=!!cfg().key;abort=new AbortController();const sg=abort.signal;
+    const get=i=>cache[i]||(cache[i]=gem(chunks[i],cfg().key,sg));
+    for(let i=from;i<chunks.length;i++){if(my!==tok)return;idx=i;
       $s('جاري التشغيل '+(i+1)+' من '+chunks.length+(useGem?' (صوت Gemini)':' (صوت الجهاز)'));
       if(useGem){const blob=await get(i);if(my!==tok)return;
         if(i+1<chunks.length)get(i+1);
-        if(blob){const url=URL.createObjectURL(blob);el=new Audio(url);mode='gem';
-          await new Promise(ok=>{el.onended=ok;el.onerror=ok;el.play().catch(ok);});URL.revokeObjectURL(url);continue;}
+        if(blob){mode='gem';const url=URL.createObjectURL(blob);au.src=url;
+          await wait(ok=>{au.onended=ok;au.onerror=ok;au.play().catch(ok);});URL.revokeObjectURL(url);continue;}
         useGem=false;toast('صوت Gemini مش متاح دلوقتي، هقرأ بصوت الجهاز.');$s('جاري التشغيل (صوت الجهاز)');}
-      mode='sys';await say(chunks[i],my);}
+      mode='sys';await wait(ok=>{const u=new SpeechSynthesisUtterance(chunks[i]);u.lang=lang(chunks[i]);u.rate=.95;u.onend=ok;u.onerror=ok;speechSynthesis.speak(u);});}
     if(my===tok){ui(false);$s('خلص');}}
-  return{start(){const t=clean((last&&last.md)||'');if(!t)return;speechSynthesis.cancel();if(el)el.pause();cache={};paused=false;ui(true);run(split(t),0);},
-    pause(){if(mode==='gem'&&el){if(el.paused){el.play();paused=false;$('#pPause').textContent='⏸ إيقاف مؤقت';}else{el.pause();paused=true;$('#pPause').textContent='▶ كمّل';}}
-      else{if(speechSynthesis.paused){speechSynthesis.resume();$('#pPause').textContent='⏸ إيقاف مؤقت';}else{speechSynthesis.pause();$('#pPause').textContent='▶ كمّل';}}},
-    stop(){tok++;speechSynthesis.cancel();if(el){el.pause();el=null;}cache={};ui(false);$s('');}};})();
+  function stop(){tok++;paused=false;if(abort){try{abort.abort();}catch(e){}abort=null;}cache={};killAudio();hush();setTimeout(hush,60);const c=cur;cur=null;if(c)c();ui(false);$s('');}
+  return{stop,
+    start(){const t=clean((last&&last.md)||'');if(!t)return;stop();chunks=split(t);
+      try{au.src=SIL;au.play().catch(()=>{});}catch(e){}
+      ui(true);run(0);},
+    pause(){const b=$('#pPause');
+      if(paused){paused=false;if(b)b.textContent='⏸ إيقاف مؤقت';if(mode==='gem'&&au.src){au.play().catch(()=>{});}else run(idx);return;}
+      paused=true;if(b)b.textContent='▶ كمّل';
+      if(mode==='gem'){au.pause();}else{tok++;const c=cur;cur=null;hush();setTimeout(hush,60);if(c)c();}}};})();
+addEventListener('pagehide',()=>Aud.stop());document.addEventListener('visibilitychange',()=>{if(document.hidden)Aud.stop();});
 // ---------- direct PDF download (html2canvas + jsPDF)
 const LIBS=['https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js','https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js'];
 const loadJs=u=>new Promise((ok,no)=>{const e=document.createElement('script');e.src=u;e.onload=ok;e.onerror=()=>no(new Error('lib'));document.head.appendChild(e);});
