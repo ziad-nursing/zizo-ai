@@ -1,0 +1,269 @@
+'use strict';
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js');
+const P={
+ sheet:'<path d="M7 3h8l4 4v14H7z"/><path d="M15 3v4h4M10 12h6M10 16h6"/>',
+ sum:'<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M8 7h7M8 11h7"/>',
+ exp:'<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11.5V16c3 2.5 9 2.5 12 0v-4.5"/>',
+ cards:'<rect x="3" y="6" width="14" height="12" rx="2"/><path d="M7 6V4h14v12h-2"/>',
+ quiz:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17v.5"/>',
+ calc:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h2M12 12h2M16 12h0M8 16h2M12 16h2M16 16h0"/>',
+ abbr:'<path d="M4 6h16M4 12h10M4 18h16"/>',
+ hist:'<path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5M12 7v5l3 2"/>',
+ up:'<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>',
+ gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>',
+ shield:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M12 8v5M12 16v.5"/>',
+ back:'<path d="M9 5l7 7-7 7"/>',moon:'<path d="M20 14A8 8 0 1 1 10 4a6.5 6.5 0 0 0 10 10z"/>',
+ heart:'<path d="M12 21s-7-4.4-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 11c0 5.6-7 10-7 10z"/><path d="M12 8v6M9 11h6"/>',
+ speak:'<path d="M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/>',
+ fire:'<path d="M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-4-1-6 1-9z"/>',
+ star:'<path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.2 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/>'};
+const ic=(n,c='')=>`<svg class="${c}" viewBox="0 0 24 24">${P[n]}</svg>`;
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+// ---------- storage / stats
+const ls={get:(k,d)=>{try{return JSON.parse(localStorage[k])}catch(e){return d}},set:(k,v)=>localStorage[k]=JSON.stringify(v)};
+function stats(){return ls.get('zs',{xp:0,streak:0,last:'',n:0,quiz:0,best:0});}
+function addXP(x,kind){const s=stats(),t=new Date().toDateString();
+  if(s.last!==t){const y=new Date(Date.now()-864e5).toDateString();s.streak=s.last===y?s.streak+1:1;s.last=t;}
+  s.xp+=x;if(kind==='gen')s.n++;ls.set('zs',s);return s;}
+const level=xp=>Math.floor(xp/100)+1;
+function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>t.hidden=true,2200);}
+// ---------- theme / chrome
+function theme(d){document.documentElement.dataset.theme=d?'dark':'';localStorage.zt=d?'1':'';$('meta[name=theme-color]').content=d?'#050d1c':'#0a1a33';}
+theme(!!localStorage.zt);
+$('#btnTheme').innerHTML=ic('moon');$('#btnSet').innerHTML=ic('gear');$('#logo').innerHTML=ic('heart');$('#wi').innerHTML=ic('shield');$('#back').innerHTML=ic('back');
+$('#btnTheme').onclick=()=>theme(!localStorage.zt);
+document.querySelector('.sp-logo').innerHTML=ic('heart');
+setTimeout(()=>{$('#splash').classList.add('hide');setTimeout(()=>$('#splash').remove(),500)},900);
+const cfg=()=>({key:localStorage.zk||'',model:localStorage.zm||'gemini-2.5-flash'});
+$('#btnSet').onclick=()=>{const c=cfg();$('#key').value=c.key;$('#model').value=c.model;$('#dlg').showModal();};
+$('#saveSet').onclick=()=>{localStorage.zk=$('#key').value.trim();localStorage.zm=$('#model').value.trim()||'gemini-2.5-flash';toast('تم الحفظ');};
+let dip;addEventListener('beforeinstallprompt',e=>{e.preventDefault();dip=e;$('#btnInstall').hidden=false;});
+$('#btnInstall').onclick=()=>{if(dip){dip.prompt();dip=null;$('#btnInstall').hidden=true;}};
+const busy=(on,t)=>{$('#busy').hidden=!on;if(t)$('#busyTxt').textContent=t;};
+// ---------- files
+const files={};
+function b64(b){return new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result.split(',')[1]);r.onerror=no;r.readAsDataURL(b);});}
+async function prep(f){
+  if(f.type.startsWith('image/')){try{const bmp=await createImageBitmap(f),k=Math.min(1,1800/Math.max(bmp.width,bmp.height));
+    const c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);
+    const bl=await new Promise(r=>c.toBlob(r,'image/jpeg',.8));return{mime:'image/jpeg',data:await b64(bl)};}catch(e){}}
+  if(f.type==='text/plain'||/\.txt$/i.test(f.name))return{text:await f.text()};
+  return{mime:f.type||'application/pdf',data:await b64(f)};}
+function uploader(id,label){files[id]=files[id]||[];const n=files[id].length;
+  return `<input type="file" id="${id}" accept="image/*,.pdf,.txt" multiple hidden><button class="up ${n?'has':''}" data-for="${id}">${ic('up')}<b>${label}</b><span>${n?n+' ملف ✓':''}</span></button>`;}
+function bindUp(){$$('.up').forEach(b=>b.onclick=()=>$('#'+b.dataset.for).click());
+  $$('input[type=file]').forEach(i=>i.onchange=async()=>{const l=[];for(const f of i.files)l.push(await prep(f));files[i.id]=l;
+    const b=$('.up[data-for='+i.id+']');b.classList.toggle('has',l.length>0);b.querySelector('span').textContent=l.length?l.length+' ملف ✓':'';});}
+// ---------- AI
+function parts(prompt,fl){const p=[];fl.forEach(f=>p.push(f.text!==undefined?{text:'[محتوى ملف]\n'+f.text}:{inline_data:{mime_type:f.mime,data:f.data}}));p.push({text:prompt});return p;}
+async function ask(system,ps,json){
+  const c=cfg(),gc={temperature:.3,maxOutputTokens:16000};if(json)gc.responseMimeType='application/json';
+  const payload={system_instruction:{parts:[{text:system}]},contents:[{role:'user',parts:ps}],generationConfig:gc};let r;
+  if(c.key)r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${c.model}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':c.key},body:JSON.stringify(payload)});
+  else{r=await fetch('api/ai',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:c.model,payload})}).catch(()=>null);
+    if(!r||r.status===404||r.status===501)throw new Error('لسه مفيش مفتاح Gemini. افتح الإعدادات (الترس فوق) وحط مفتاحك.');
+    if(r.status===413)throw new Error('الملف كبير. حط مفتاحك الخاص من الإعدادات أو ارفع جزء أصغر.');}
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error((j.error&&j.error.message)||'حصل خطأ من خدمة الذكاء الاصطناعي ('+r.status+'). لو الحد اليومي خلص جرب بعد شوية.');
+  const t=(((j.candidates||[])[0]||{}).content||{}).parts;if(!t)throw new Error('الرد رجع فاضي. جرب تاني أو بملف أوضح.');
+  return t.map(x=>x.text||'').join('');}
+const BASE='أنت مساعد تعليمي لطلاب معهد التمريض. المحتوى للتدريب فقط. لو لقيت بيانات مريض حقيقية (اسم/رقم قومي/تليفون) متكررهاش ونبه الطالب. ممنوع تقدم نفسك كبديل للدكتور أو للإرشادات الإكلينيكية الرسمية.';
+// ---------- markdown
+function inl(s){return esc(s).replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/\*(.+?)\*/g,'<em>$1</em>').replace(/`(.+?)`/g,'<code>$1</code>');}
+function md(src){const L=src.replace(/\r/g,'').split('\n');let h='',i=0,list=null;const close=()=>{if(list){h+=`</${list}>`;list=null;}};
+  while(i<L.length){const l=L[i];
+    if(/^\s*\|.*\|\s*$/.test(l)&&i+1<L.length&&/^\s*\|?[\s:\-|]+\|?\s*$/.test(L[i+1])){close();const row=x=>x.trim().replace(/^\||\|$/g,'').split('|').map(c=>c.trim());
+      h+='<table><thead><tr>'+row(l).map(c=>`<th dir="auto">${inl(c)}</th>`).join('')+'</tr></thead><tbody>';i+=2;
+      while(i<L.length&&/^\s*\|.*\|\s*$/.test(L[i])){h+='<tr>'+row(L[i]).map(c=>`<td dir="auto">${inl(c)}</td>`).join('')+'</tr>';i++;}h+='</tbody></table>';continue;}
+    let m;
+    if(m=l.match(/^(#{1,4})\s+(.*)/)){close();const n=Math.min(m[1].length,3);h+=`<h${n} dir="auto">${inl(m[2])}</h${n}>`;}
+    else if(m=l.match(/^\s*[-*•]\s+(.*)/)){if(list!=='ul'){close();h+='<ul>';list='ul';}h+=`<li dir="auto">${inl(m[1])}</li>`;}
+    else if(m=l.match(/^\s*\d+[.)]\s+(.*)/)){if(list!=='ol'){close();h+='<ol>';list='ol';}h+=`<li dir="auto">${inl(m[1])}</li>`;}
+    else if(/^\s*---+\s*$/.test(l)){close();h+='<hr>';}else if(l.trim()===''){close();}else{close();h+=`<p dir="auto">${inl(l)}</p>`;}
+    i++;}close();return h;}
+// ---------- router
+const app=$('#app');let view='home';
+function go(v,arg){speechSynthesis&&speechSynthesis.cancel();view=v;$('#back').hidden=v==='home';(V[v]||V.home)(arg);scrollTo(0,0);}
+$('#back').onclick=()=>go('home');
+const hint=(t,b)=>`<div class="ph"><h2>${t}</h2><p class="hint">${b}</p></div>`;
+const V={};
+V.home=()=>{const s=stats();
+  const tiles=[['sheet','حل الشيتات','املا الشيت على الحالة','sheet'],['sum','تلخيص كتاب','مذكرة من الكتاب بس','sum'],['exp','شرح محاضرة','زي الدكتور عربي وEnglish','exp'],
+   ['cards','فلاش كاردز','بطاقات مراجعة من كتابك','cards'],['quiz','اختبرني','أسئلة MCQ من الكتاب','quiz'],['calc','حاسبات','جرعات، محاليل، نقط','calc'],
+   ['abbr','اختصارات طبية','ابحث وراجع','abbr'],['hist','سجلي','كل اللي عملته','hist']];
+  app.innerHTML=`<section class="hero"><p class="hi">أهلا يا دكتور</p><h1>ذاكر أسرع <em>بذكاء</em></h1>
+   <div class="stats"><div>${ic('fire')}<b>${s.streak}</b><small>يوم متتالي</small></div><div>${ic('star')}<b>${s.xp}</b><small>نقطة XP</small></div><div><b>${level(s.xp)}</b><small>المستوى</small></div></div>
+   <div class="lv"><i style="width:${s.xp%100}%"></i></div></section>
+   <div class="grid">${tiles.map((t,i)=>`<button class="tile t${i%4}" data-go="${t[0]}"><span class="ti">${ic(t[3])}</span><b>${t[1]}</b><small>${t[2]}</small></button>`).join('')}</div>
+   <p class="foot">كل الأدوات بتعتمد على ملفاتك أنت. مفيش حاجة بتتحفظ على سيرفر.</p>`;
+  $$('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));};
+// generic output
+let last={md:'',title:''};
+function outBlock(){return `<section class="out" id="out" hidden><div class="outbar"><b id="outTitle"></b><span><button class="chip" id="bSpeak">${ic('speak')} اسمع</button><button class="chip" id="bCopy">نسخ</button><button class="chip" id="bPdf">PDF</button></span></div><div id="outBody" class="md"></div></section><div id="err" class="err" hidden></div>`;}
+function bindOut(){$('#bCopy').onclick=async()=>{try{await navigator.clipboard.writeText(last.md);toast('تم النسخ');}catch(e){}};
+  $('#bPdf').onclick=()=>print();
+  $('#bSpeak').onclick=()=>{if(speechSynthesis.speaking){speechSynthesis.cancel();return;}
+    const t=last.md.replace(/[#*|`>-]/g,' ');const u=new SpeechSynthesisUtterance(t.slice(0,3500));u.lang=/[\u0600-\u06FF]/.test(t)?'ar-EG':'en-US';u.rate=.95;speechSynthesis.speak(u);};}
+function showOut(title,text,save=true){last={md:text,title};$('#outTitle').textContent=title;$('#outBody').innerHTML=md(text);$('#out').hidden=false;$('#out').scrollIntoView({behavior:'smooth'});
+  if(save){const h=ls.get('zh',[]);h.unshift({t:title,m:text,d:Date.now()});ls.set('zh',h.slice(0,30));}}
+const showErr=m=>{const e=$('#err');e.textContent=m;e.hidden=!m;};
+async function run(title,system,prompt,fl,wait){showErr('');if(!fl.length&&!prompt.trim())return showErr('ضيف ملف أو اكتب نص الأول.');
+  busy(true,wait);try{const t=await ask(system,parts(prompt,fl));showOut(title,t);addXP(10,'gen');}catch(e){showErr(e.message);}finally{busy(false);}}
+// 1 sheet
+V.sheet=()=>{app.innerHTML=hint('حل شيت لحالة مريض','ارفع الحالة والشيت أو اكتبهم، وهيتملى الشيت على الحالة.')+`<div class="card">
+ <label>الحالة (حالة تعليمية)</label><textarea id="c" rows="4" placeholder="اكتب الحالة هنا..."></textarea>${uploader('f1','ارفع صورة/ملف الحالة')}
+ <label>الشيت المطلوب حله</label><textarea id="s" rows="4" placeholder="اكتب أسئلة الشيت أو ارفعه"></textarea>${uploader('f2','ارفع الشيت')}
+ <button class="go" id="go">حل الشيت</button></div>`+outBlock();bindUp();bindOut();
+ $('#go').onclick=()=>{const cs=$('#c').value,sh=$('#s').value;
+  if(!files.f1.length&&!cs.trim())return showErr('ضيف الحالة (نص أو ملف).');if(!files.f2.length&&!sh.trim())return showErr('ضيف الشيت (نص أو ملف).');
+  const p=`المطلوب: حل الشيت التمريضي بناء على حالة المريض.\n\nالحالة (نص): ${cs||'(في الملفات المرفقة، أول الملفات هي الحالة)'}\n\nالشيت (نص): ${sh||'(في الملفات المرفقة، آخر الملفات هي الشيت)'}\n\nالتعليمات: املا كل خانة في الشيت بنفس ترتيبه وعناوينه، بالاعتماد على بيانات الحالة فقط. لو معلومة مش موجودة في الحالة اكتب "غير مذكور في الحالة" ومتخترعش. استخدم جداول لو الشيت جداول. اكتب بالعربي مع المصطلحات الطبية بالإنجليزي. اختم بسطر: "للتدريب فقط، راجع الحل مع الدكتور". اكتب بتنسيق Markdown.`;
+  run('حل الشيت',BASE+' بتحل شيتات التمريض (تقييم، تشخيصات تمريضية NANDA، أهداف، تدخلات، تقييم) بدقة.',p,[...files.f1,...files.f2],'بحل الشيت...');};};
+// 2 summary
+V.sum=()=>{app.innerHTML=hint('تلخيص كتاب لمذكرة','المذكرة بتتعمل من الكتاب اللي ترفعه بس. أي معلومة مش فيه مش هتتكتب.')+`<div class="card">${uploader('f3','ارفع الكتاب / الفصل')}
+ <label>الجزء المطلوب (اختياري)</label><input type="text" id="part" placeholder="مثال: الفصل 3 / صفحة 20 إلى 45">
+ <label>حجم المذكرة</label><select id="len"><option value="short">مختصرة جدا</option><option value="mid" selected>متوسطة</option><option value="long">مفصلة</option></select>
+ <label>لغة المذكرة</label><select id="lang"><option value="ar-en">عربي مع المصطلحات بالإنجليزي</option><option value="en">English</option><option value="ar">عربي</option></select>
+ <button class="go" id="go">اعمل المذكرة</button></div>`+outBlock();bindUp();bindOut();
+ $('#go').onclick=()=>{if(!files.f3.length)return showErr('ارفع الكتاب أو الفصل الأول.');
+  const len={short:'مختصرة جدا (صفحة إلى صفحتين)',mid:'متوسطة',long:'مفصلة'}[$('#len').value],lang={'ar-en':'عربي مع إبقاء المصطلحات العلمية بالإنجليزي',en:'English only',ar:'عربي'}[$('#lang').value],part=$('#part').value.trim();
+  const p=`لخص الكتاب المرفق في مذكرة مذاكرة ${len}. اللغة: ${lang}.${part?`\nالجزء المطلوب فقط: ${part}.`:''}\n\nقواعد صارمة:\n1) كل معلومة في المذكرة لازم تكون من الكتاب المرفق فقط. ممنوع تضيف أي معلومة من خارجه ولا أمثلة من عندك.\n2) لو حاجة مش موجودة في الكتاب متكتبهاش.\n3) التنسيق Markdown: عنوان رئيسي، عناوين فرعية، نقاط قصيرة، جداول مقارنة لما يناسب، وأهم المصطلحات بخط عريض. من غير حشو.\n4) في الآخر قسم "نقاط الامتحان السريعة" من نفس الكتاب.`;
+  run('المذكرة',BASE+' بتلخص من المصدر المرفق فقط وبتلتزم بحرفية المحتوى.',p,files.f3,'بعمل المذكرة...');};};
+// 3 explain
+V.exp=()=>{app.innerHTML=hint('شرح محاضرة زي الدكتور','ارفع الكتاب واكتب اسم المحاضرة، والشرح هيكون من الكتاب.')+`<div class="card">${uploader('f4','ارفع الكتاب / المحاضرة')}
+ <label>اسم المحاضرة أو الموضوع</label><input type="text" id="t" placeholder="مثال: Gram positive bacteria">
+ <label>لغة الشرح</label><select id="lang"><option value="both" selected>عربي + English</option><option value="ar">عربي</option><option value="en">English</option></select>
+ <button class="go" id="go">اشرحلي</button></div>`+outBlock();bindUp();bindOut();
+ $('#go').onclick=()=>{if(!files.f4.length)return showErr('ارفع الكتاب أو المحاضرة الأول.');const t=$('#t').value.trim();if(!t)return showErr('اكتب اسم المحاضرة أو الموضوع.');
+  const lang={both:'اشرح كل قسم بالعربي (مصري مبسط مع المصطلحات بالإنجليزي) وبعده نسخة English مختصرة تحت عنوان "In English"',ar:'اشرح بالعربي المبسط مع المصطلحات بالإنجليزي',en:'Explain in English only'}[$('#lang').value];
+  const p=`اشرح المحاضرة/الموضوع: "${t}" من الكتاب المرفق زي دكتور بيشرح لطلابه: ابدأ بفكرة عامة، بعدين اشرح بالترتيب خطوة خطوة، اربط الأسباب بالنتائج، وبسط المصطلحات الصعبة، واختم بملخص من 5 نقاط وأسئلة مراجعة قصيرة. ${lang}.\nالتزم بمحتوى الكتاب المرفق فقط ومتضيفش معلومات من خارجه. لو الموضوع مش موجود في الكتاب قول كده بوضوح. اكتب بتنسيق Markdown.`;
+  run('شرح: '+t,BASE+' بتشرح زي دكتور جامعي بأسلوب واضح ومتسلسل، من المصدر المرفق فقط.',p,files.f4,'بجهز الشرح...');};};
+// JSON helper
+async function askJSON(system,prompt,fl,wait){busy(true,wait);try{let t=await ask(system,parts(prompt,fl),true);t=t.replace(/^```json|```$/g,'').trim();const j=JSON.parse(t);return j;}finally{busy(false);}}
+// 4 flashcards
+V.cards=()=>{app.innerHTML=hint('فلاش كاردز','بطاقات مراجعة سريعة من كتابك. اضغط على البطاقة عشان تقلبها.')+`<div class="card">${uploader('f5','ارفع الكتاب / الفصل')}
+ <label>الموضوع (اختياري)</label><input type="text" id="t" placeholder="مثال: الجهاز التنفسي">
+ <label>عدد البطاقات</label><select id="n"><option>10</option><option selected>15</option><option>25</option></select>
+ <button class="go" id="go">اعمل البطاقات</button></div><div id="deck"></div><div id="err" class="err" hidden></div>`;bindUp();
+ $('#go').onclick=async()=>{showErr('');if(!files.f5.length)return showErr('ارفع الكتاب الأول.');
+  try{const j=await askJSON(BASE+' بتعمل بطاقات مراجعة من المصدر المرفق فقط.',`اعمل ${$('#n').value} بطاقة مراجعة (flashcards) ${$('#t').value?'عن: '+$('#t').value:'من أهم نقاط الكتاب'}، من الكتاب المرفق فقط بدون أي معلومة خارجه. كل بطاقة: سؤال/مصطلح قصير وإجابة قصيرة. اللغة عربي مع المصطلحات بالإنجليزي. رجّع JSON فقط بالشكل: [{"q":"...","a":"..."}]`,files.f5,'بعمل البطاقات...');
+   deck(Array.isArray(j)?j:j.cards||[]);addXP(10,'gen');}catch(e){showErr(e.message.startsWith('Un')||e.name==='SyntaxError'?'الرد مجاش بالشكل المطلوب. جرب تاني.':e.message);}};};
+function deck(cards){let i=0,known=0,flip=false;const el=$('#deck');if(!cards.length)return showErr('مفيش بطاقات رجعت. جرب بملف أوضح.');
+  const draw=()=>{if(i>=cards.length){el.innerHTML=`<div class="card fin"><h2>خلصت الدك</h2><p>عرفت ${known} من ${cards.length}</p><button class="go" id="again">إعادة</button></div>`;addXP(known*2);$('#again').onclick=()=>{i=0;known=0;draw();};return;}
+   el.innerHTML=`<div class="prog"><i style="width:${i/cards.length*100}%"></i></div><p class="cnt">${i+1} / ${cards.length}</p><button class="fc ${flip?'flip':''}" id="fc"><span class="fr">${esc(cards[i].q)}</span><span class="bk">${esc(cards[i].a)}</span></button>
+   <div class="two"><button class="go warnb" id="no">محتاج مراجعة</button><button class="go" id="yes">عارفها</button></div>`;
+   $('#fc').onclick=()=>$('#fc').classList.toggle('flip');$('#yes').onclick=()=>{known++;i++;flip=false;draw();};$('#no').onclick=()=>{i++;flip=false;draw();};};draw();el.scrollIntoView({behavior:'smooth'});}
+// 5 quiz
+V.quiz=()=>{app.innerHTML=hint('اختبرني','أسئلة اختيار من متعدد من كتابك. تضغط الإجابة وأقولك صح ولا لا.')+`<div class="card">${uploader('f6','ارفع الكتاب / الفصل')}
+ <label>الموضوع (اختياري)</label><input type="text" id="t" placeholder="مثال: Gram stain">
+ <label>عدد الأسئلة</label><select id="n"><option>5</option><option selected>10</option><option>15</option></select>
+ <button class="go" id="go">ابدأ الاختبار</button></div><div id="qz"></div><div id="err" class="err" hidden></div>`;bindUp();
+ $('#go').onclick=async()=>{showErr('');if(!files.f6.length)return showErr('ارفع الكتاب الأول.');
+  try{const j=await askJSON(BASE+' بتعمل أسئلة من المصدر المرفق فقط.',`اعمل ${$('#n').value} أسئلة اختيار من متعدد (4 اختيارات) ${$('#t').value?'عن: '+$('#t').value:'من أهم نقاط الكتاب'}، من الكتاب المرفق فقط. اللغة عربي مع المصطلحات بالإنجليزي. رجّع JSON فقط بالشكل: [{"q":"...","o":["...","...","...","..."],"c":0,"e":"شرح قصير من الكتاب"}] حيث c رقم الإجابة الصح (من 0 لـ 3).`,files.f6,'بجهز الأسئلة...');
+   quiz((Array.isArray(j)?j:j.questions||[]).filter(x=>x&&x.o&&x.o.length>1));}catch(e){showErr(e.name==='SyntaxError'?'الرد مجاش بالشكل المطلوب. جرب تاني.':e.message);}};};
+function quiz(qs){let i=0,sc=0;const el=$('#qz');if(!qs.length)return showErr('مفيش أسئلة رجعت. جرب بملف أوضح.');
+  const draw=()=>{if(i>=qs.length){const s=stats();s.quiz++;s.best=Math.max(s.best,Math.round(sc/qs.length*100));ls.set('zs',s);addXP(sc*5);
+    el.innerHTML=`<div class="card fin"><div class="big">${sc}/${qs.length}</div><p>${sc/qs.length>=.8?'ممتاز يا دكتور':sc/qs.length>=.5?'كويس، راجع الغلط':'محتاج مراجعة تاني'}</p><button class="go" id="again">اختبار جديد</button></div>`;$('#again').onclick=()=>go('quiz');return;}
+   const q=qs[i];el.innerHTML=`<div class="prog"><i style="width:${i/qs.length*100}%"></i></div><div class="card"><p class="cnt">سؤال ${i+1} من ${qs.length}</p><h3 dir="auto">${esc(q.q)}</h3>${q.o.map((o,k)=>`<button class="opt" data-k="${k}" dir="auto">${esc(o)}</button>`).join('')}<div id="ex"></div></div>`;
+   $$('.opt').forEach(b=>b.onclick=()=>{const k=+b.dataset.k,ok=k===+q.c;$$('.opt').forEach(x=>{x.disabled=true;if(+x.dataset.k===+q.c)x.classList.add('ok');});if(!ok)b.classList.add('no');else sc++;
+     $('#ex').innerHTML=`<div class="fb ${ok?'g':'r'}">${ok?'صح ✓':'غلط ✗'}${q.e?'<br><small>'+esc(q.e)+'</small>':''}</div><button class="go" id="nx">${i+1<qs.length?'التالي':'النتيجة'}</button>`;$('#nx').onclick=()=>{i++;draw();};});};draw();el.scrollIntoView({behavior:'smooth'});}
+// 6 calculators
+const num=id=>parseFloat($('#'+id).value);const fx=(x,d=1)=>isFinite(x)?(+x.toFixed(d)).toString():'-';
+V.calc=()=>{app.innerHTML=hint('حاسبات','حسابات سريعة بتشتغل من غير نت. للتدريب، راجع أي جرعة مع البروتوكول والدكتور.')+`
+ <div class="card cc"><h3>جرعة حسب الوزن</h3><div class="row"><div><label>الوزن (كجم)</label><input id="a1" type="number" inputmode="decimal"></div><div><label>الجرعة (مجم/كجم/جرعة)</label><input id="a2" type="number" inputmode="decimal"></div></div>
+ <div class="row"><div><label>عدد الجرعات يوميا</label><input id="a3" type="number" inputmode="decimal" value="3"></div><div><label>التركيز (مجم/مل) اختياري</label><input id="a4" type="number" inputmode="decimal"></div></div><div class="res" id="r1"></div></div>
+ <div class="card cc"><h3>محاليل الصيانة (Holliday-Segar)</h3><label>الوزن (كجم)</label><input id="b1" type="number" inputmode="decimal"><div class="res" id="r2"></div></div>
+ <div class="card cc"><h3>سرعة التنقيط IV</h3><div class="row"><div><label>الحجم (مل)</label><input id="d1" type="number" inputmode="decimal"></div><div><label>الوقت (ساعة)</label><input id="d2" type="number" inputmode="decimal"></div></div>
+ <label>معامل القطرة (gtt/mL)</label><select id="d3"><option>10</option><option selected>15</option><option>20</option><option>60</option></select><div class="res" id="r3"></div></div>
+ <div class="card cc"><h3>BMI و BSA</h3><div class="row"><div><label>الوزن (كجم)</label><input id="e1" type="number" inputmode="decimal"></div><div><label>الطول (سم)</label><input id="e2" type="number" inputmode="decimal"></div></div><div class="res" id="r4"></div></div>`;
+ const c1=()=>{const w=num('a1'),d=num('a2'),n=num('a3'),c=num('a4');if(!(w>0&&d>0)){$('#r1').textContent='';return;}const per=w*d;let t=`الجرعة الواحدة: <b>${fx(per,2)} مجم</b><br>الجرعة اليومية: <b>${fx(per*(n||1),2)} مجم</b>`;if(c>0)t+=`<br>الحجم للجرعة: <b>${fx(per/c,2)} مل</b>`;$('#r1').innerHTML=t;};
+ const c2=()=>{const w=num('b1');if(!(w>0)){$('#r2').textContent='';return;}const d=w<=10?w*100:w<=20?1000+(w-10)*50:1500+(w-20)*20;$('#r2').innerHTML=`<b>${fx(d,0)} مل/يوم</b><br>سرعة: <b>${fx(d/24,1)} مل/ساعة</b>`;};
+ const c3=()=>{const v=num('d1'),t=num('d2'),f=num('d3');if(!(v>0&&t>0)){$('#r3').textContent='';return;}$('#r3').innerHTML=`<b>${fx(v/t,1)} مل/ساعة</b><br><b>${fx(v*f/(t*60),0)} نقطة/دقيقة</b>`;};
+ const c4=()=>{const w=num('e1'),h=num('e2');if(!(w>0&&h>0)){$('#r4').textContent='';return;}$('#r4').innerHTML=`BMI: <b>${fx(w/((h/100)**2),1)}</b><br>BSA (Mosteller): <b>${fx(Math.sqrt(h*w/3600),2)} م²</b>`;};
+ [['a1','a2','a3','a4',c1],['b1',c2],['d1','d2','d3',c3],['e1','e2',c4]].forEach(a=>{const f=a.pop();a.forEach(i=>$('#'+i).oninput=f);});};
+// 7 abbreviations
+const AB=`BID|مرتين يوميا (twice a day)
+TID|تلات مرات يوميا
+QID|أربع مرات يوميا
+PRN|عند اللزوم (as needed)
+STAT|فورا
+NPO|صيام تام (nothing by mouth)
+PO|عن طريق الفم
+IV|وريدي (intravenous)
+IM|عضلي (intramuscular)
+SC / SQ|تحت الجلد
+SL|تحت اللسان
+PR|عن طريق الشرج
+q4h|كل 4 ساعات
+HS|وقت النوم
+AC|قبل الأكل
+PC|بعد الأكل
+BP|ضغط الدم
+HR|معدل ضربات القلب
+RR|معدل التنفس
+T|درجة الحرارة
+SpO2|تشبع الأكسجين في الدم
+ABG|غازات الدم الشرياني
+CBC|صورة دم كاملة
+BUN|نيتروجين يوريا الدم
+Cr|الكرياتينين
+ECG / EKG|رسم القلب
+CXR|أشعة صدر
+CT|أشعة مقطعية
+MRI|رنين مغناطيسي
+CVP|الضغط الوريدي المركزي
+ICU|العناية المركزة
+ER|الطوارئ
+OR|غرفة العمليات
+I&O|الداخل والخارج من السوائل (intake & output)
+ADL|أنشطة الحياة اليومية
+ROM|مدى حركة المفصل
+DVT|جلطة الأوردة العميقة
+MI|احتشاء عضلة القلب
+CHF|فشل القلب الاحتقاني
+COPD|الانسداد الرئوي المزمن
+CVA|سكتة دماغية
+DM|السكري
+HTN|ارتفاع ضغط الدم
+UTI|التهاب المسالك البولية
+URI|التهاب الجهاز التنفسي العلوي
+GERD|الارتجاع المعدي المريئي
+NGT|أنبوب أنفي معدي
+TPN|تغذية وريدية كاملة
+PICC|قسطرة وريدية مركزية طرفية
+CPR|إنعاش قلبي رئوي
+BLS|دعم الحياة الأساسي
+ACLS|دعم الحياة القلبي المتقدم
+GCS|مقياس غيبوبة جلاسكو
+LOC|مستوى الوعي
+SOB|ضيق نفس
+N/V|غثيان وقيء
+c/o|يشتكي من
+Hx|التاريخ المرضي
+Dx|التشخيص
+Rx|العلاج / الوصفة
+Tx|العلاج
+Sx|الأعراض
+NKDA|مفيش حساسية دوائية معروفة
+WNL|ضمن الطبيعي
+DNR|عدم الإنعاش
+BMI|مؤشر كتلة الجسم
+BSA|مساحة سطح الجسم
+IVF|سوائل وريدية
+NS|محلول ملح 0.9%
+D5W|دكستروز 5% في ماء
+LR|رينجر لاكتات
+OD|مرة يوميا (once daily)
+cc|سنتيمتر مكعب (mL)
+mEq|ملي مكافئ
+gtt|نقطة (drop)
+NICU|عناية الأطفال حديثي الولادة
+PEWS|مقياس الإنذار المبكر للأطفال`.split('\n').map(l=>l.split('|'));
+V.abbr=()=>{app.innerHTML=hint('اختصارات طبية',AB.length+' اختصار. اكتب للبحث.')+`<div class="card"><input type="text" id="q" placeholder="ابحث: BID أو قلب أو IV" dir="auto"><div id="al"></div></div>`;
+ const draw=()=>{const q=$('#q').value.trim().toLowerCase();$('#al').innerHTML=AB.filter(a=>!q||a[0].toLowerCase().includes(q)||a[1].toLowerCase().includes(q)).map(a=>`<div class="ab"><b dir="ltr">${esc(a[0])}</b><span>${esc(a[1])}</span></div>`).join('')||'<p class="hint">مفيش نتيجة</p>';};$('#q').oninput=draw;draw();};
+// 8 history
+V.hist=()=>{const h=ls.get('zh',[]),s=stats();
+ app.innerHTML=hint('سجلي','آخر اللي عملته (محفوظ على جهازك بس).')+`<div class="card stat2"><div><b>${s.n}</b><small>مرات استخدام AI</small></div><div><b>${s.quiz}</b><small>اختبارات</small></div><div><b>${s.best}%</b><small>أفضل نتيجة</small></div></div>`+
+ (h.length?h.map((x,i)=>`<button class="hrow" data-i="${i}"><b>${esc(x.t)}</b><small>${new Date(x.d).toLocaleString('ar-EG')}</small></button>`).join('')+'<button class="chip del" id="clr">مسح السجل</button>':'<div class="card"><p class="hint">لسه مفيش حاجة هنا.</p></div>')+outBlock();bindOut();
+ $$('.hrow').forEach(b=>b.onclick=()=>{const x=h[+b.dataset.i];showOut(x.t,x.m,false);});const c=$('#clr');if(c)c.onclick=()=>{ls.set('zh',[]);V.hist();};};
+go('home');
