@@ -271,7 +271,7 @@ async function buildPDF(){
   cl.querySelectorAll('*').forEach(x=>x.style.letterSpacing='0');wrap.appendChild(cl);document.body.appendChild(wrap);
   try{
     await new Promise(r=>setTimeout(r,150));
-    const cv=await html2canvas(cl,{scale:2,backgroundColor:'#ffffff',windowWidth:W,logging:false});
+    const cv=await html2canvas(cl,{scale:1.5,backgroundColor:'#ffffff',windowWidth:W,logging:false});
     const base=cl.getBoundingClientRect().top,total=cl.offsetHeight;
     const marks=[...cl.querySelectorAll('tr,.fi,.bx,h3,h1,h2')].map(e=>{const r=e.getBoundingClientRect();return{t:r.top-base,b:r.bottom-base,h:e.tagName==='H3'};});
     const Hc=Math.floor(275*W/210);const sl=[];let y=0;
@@ -280,9 +280,9 @@ async function buildPDF(){
         const hh=marks.find(m=>m.h&&m.b>end-70&&m.b<=end&&m.t>y+Hc*.3);if(hh)end=hh.t;}
       sl.push([y,end]);y=end;}
     const {jsPDF}=window.jspdf;const pdf=new jsPDF({unit:'mm',format:'a4',orientation:'p'});const k=210/W;
-    sl.forEach((r,i)=>{if(i)pdf.addPage();const h=Math.max(1,Math.round((r[1]-r[0])*2));const c=document.createElement('canvas');c.width=cv.width;c.height=h;
-      const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,h);g.drawImage(cv,0,Math.round(r[0]*2),cv.width,h,0,0,cv.width,h);
-      pdf.addImage(c.toDataURL('image/jpeg',.92),'JPEG',0,8,210,(r[1]-r[0])*k);
+    sl.forEach((r,i)=>{if(i)pdf.addPage();const h=Math.max(1,Math.round((r[1]-r[0])*1.5));const c=document.createElement('canvas');c.width=cv.width;c.height=h;
+      const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,h);g.drawImage(cv,0,Math.round(r[0]*1.5),cv.width,h,0,0,cv.width,h);
+      pdf.addImage(c.toDataURL('image/jpeg',.7),'JPEG',0,8,210,(r[1]-r[0])*k);
       pdf.setFontSize(9);pdf.setTextColor(122,136,163);pdf.text('ZIZO AI  -  Page '+(i+1)+' / '+sl.length,105,291,{align:'center'});});
     return {blob:pdf.output('blob'),pages:sl.length};
   }finally{wrap.remove();}}
@@ -291,12 +291,12 @@ async function savePDF(){
   try{const {blob}=await buildPDF();const name='ZIZO-'+new Date().toISOString().slice(0,10)+'-'+Math.floor(Math.random()*900+100)+'.pdf';
     window.__pdf=new File([blob],name,{type:'application/pdf'});
     const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);
-    toast('تم تجهيز الـ PDF، شوفه في التحميلات');
+    toast('الـ PDF جاهز ('+(blob.size/1048576).toFixed(2)+' ميجا)، شوفه في التحميلات');
     const sh=$('#bShare');if(sh&&navigator.canShare&&navigator.canShare({files:[window.__pdf]}))sh.hidden=false;
   }catch(e){showErr('معرفتش أجهز الـ PDF (محتاج إنترنت أول مرة). جرب تاني، أو اضغط زر المشاركة/الطباعة.',savePDF);const pr=$('#bPrint');if(pr)pr.hidden=false;}
   finally{busy(false);}}
-function outBlock(){return `<section class="out" id="out" hidden><div class="outbar"><b id="outTitle"></b><span><button class="chip" id="bSpeak">${ic('speak')} اسمع</button><button class="chip" id="bCopy">نسخ</button><button class="chip" id="bPdf">تحميل PDF</button><button class="chip" id="bShare" hidden>مشاركة</button><button class="chip" id="bPrint" hidden>طباعة</button></span></div><div id="outBody" class="md"></div><div class="player"><button class="go" id="pPlay">🔊 استمع للشرح</button><div class="pctl" id="pCtl" hidden><button class="chip" id="pPause">⏸ إيقاف مؤقت</button><button class="chip" id="pStop">⏹ إنهاء</button></div><small id="pSt"></small></div></section><div id="err" class="err" hidden></div>`;}
-function bindOut(){$('#bCopy').onclick=async()=>{try{await navigator.clipboard.writeText(last.md);toast('تم النسخ');}catch(e){}};
+function outBlock(){return `<section class="out" id="out" hidden><div class="outbar"><b id="outTitle"></b><span><button class="chip" id="bSpeak">${ic('speak')} اسمع</button><button class="chip" id="bCopy">نسخ الحل</button><button class="chip" id="bPdf">تحميل PDF</button><button class="chip" id="bShare" hidden>مشاركة</button><button class="chip" id="bPrint" hidden>طباعة</button></span></div><div id="outBody" class="md"></div><div class="player"><button class="go" id="pPlay">🔊 استمع للشرح</button><div class="pctl" id="pCtl" hidden><button class="chip" id="pPause">⏸ إيقاف مؤقت</button><button class="chip" id="pStop">⏹ إنهاء</button></div><small id="pSt"></small></div></section><div id="err" class="err" hidden></div>`;}
+function bindOut(){$('#bCopy').onclick=async()=>{try{await navigator.clipboard.writeText(last.md);toast('تم نسخ الحل');}catch(e){try{const ta=document.createElement('textarea');ta.value=last.md;ta.style.cssText='position:fixed;opacity:0';document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();toast('تم نسخ الحل');}catch(e2){toast('معرفتش أنسخ، جرب PDF');}}};
   $('#bPdf').onclick=()=>savePDF();$('#bShare').onclick=()=>{if(window.__pdf)navigator.share({files:[window.__pdf],title:'ZIZO AI'}).catch(()=>{});};$('#bPrint').onclick=()=>print();
   $('#bSpeak').onclick=()=>Aud.start();$('#pPlay').onclick=()=>Aud.start();$('#pPause').onclick=()=>Aud.pause();$('#pStop').onclick=()=>Aud.stop();}
 function showOut(title,text,save=true){last={md:text,title};$('#outTitle').textContent=title;$('#outBody').innerHTML=md(text);$('#out').hidden=false;$('#out').scrollIntoView({behavior:'smooth'});
@@ -316,21 +316,33 @@ function sheetMD(j){const q=v=>String(v==null?'':v).replace(/\|/g,'/').replace(/
   return '# '+(j.title||'الشيت المحلول')+(j.subtitle?'\n\n'+j.subtitle:'')+'\n\n'+(j.sections||[]).map(sc=>{let h=sc.heading?'## '+sc.heading+'\n':'';
   if(sc.type==='table'&&sc.columns&&sc.rows)h+='| '+sc.columns.map(q).join(' | ')+' |\n|'+sc.columns.map(()=>'---').join('|')+'|\n'+sc.rows.map(r=>'| '+(Array.isArray(r)?r:Object.values(r)).map(q).join(' | ')+' |').join('\n');
   else if(sc.fields)h+=sc.fields.map(f=>'- '+f.label+' '+f.value).join('\n');else h+=(sc.text||'');return h;}).join('\n\n');}
+
+const ADP='\n\nترتيب الحل (مهم): رتّب أقسام الشيت اللي بتخص عملية التمريض بالترتيب الثابت ده: 1) التقييم Assessment، 2) التشخيص التمريضي Nursing Diagnosis، 3) التخطيط Planning (الأهداف)، 4) التنفيذ Implementation (التدخلات وسببها)، 5) التقويم Evaluation. اكتب في عنوان كل قسم رقم الخطوة واسمها بالعربي والإنجليزي، مثال: "٢. التشخيص التمريضي (Nursing Diagnosis)". بيانات المريض والفورم الأساسي تفضل في أول الشيت زي ما هي. لو الشيت ناقصه خطوة من الخمسة أضفها كقسم في مكانها الصحيح. متغيرش أعمدة الجداول ولا أسماء الخانات الموجودة.';
+function recentBlock(){const h=ls.get('zh',[]).filter(x=>x.j).slice(0,5);if(!h.length)return '';
+  return '<div class="card"><h3>آخر الحالات اللي حليتها</h3><p class="hint">محفوظة على جهازك بس. اضغط على حالة تفتحها من غير ما تحلها تاني.</p>'+h.map((x,i)=>`<button type="button" class="hrow rc" data-r="${i}"><b>${esc(x.t)}</b><small>${new Date(x.d).toLocaleString('ar-EG')}</small></button>`).join('')+'</div>';}
+function bindRecent(){const h=ls.get('zh',[]).filter(x=>x.j).slice(0,5);$$('.rc').forEach(b=>b.onclick=()=>openSaved(h[+b.dataset.r]));}
+function bindCam(){$$('.camb').forEach(b=>b.onclick=()=>{curUp=b.dataset.cam;ensureSheet();sync();$('#fi_cam').click();});}
+function openSaved(x){const o=$('#out');if(!o){return showOut(x.t,x.m,false);}last={md:x.m,title:x.t,j:x.j};$('#outTitle').textContent=x.t;$('#outBody').innerHTML=sheetHTML(x.j);o.hidden=false;caseTools();o.scrollIntoView({behavior:'smooth'});}
+function caseTools(){const o=$('#out');if(!o||!last||!last.md)return;let t=$('#caseTools');if(t)t.remove();
+  t=document.createElement('div');t.id='caseTools';t.className='card';t.innerHTML='<h3>بعد الحل</h3><button class="go" id="cq">اختبرني على الحالة دي (سؤال سؤال)</button><div id="qz"></div>';o.after(t);
+  $('#cq').onclick=async()=>{showErr('');try{const j=await askJSON(BASE+' بتعمل أسئلة من الحالة المرفقة فقط.','اعمل 5 أسئلة اختيار من متعدد (4 اختيارات) عن الحالة التمريضية دي (التقييم، التشخيص، الأهداف، التدخلات، التقويم)، من الحالة المحلولة اللي تحت فقط. اللغة عربي مع المصطلحات بالإنجليزي. رجّع JSON فقط بالشكل: [{"q":"...","o":["...","...","...","..."],"c":0,"e":"شرح قصير"}] حيث c رقم الإجابة الصح (من 0 لـ 3).\n\nالحالة المحلولة:\n'+last.md.slice(0,12000),[],'بجهز أسئلة الحالة...');
+    quiz((Array.isArray(j)?j:j.questions||[]).filter(x=>x&&x.o&&x.o.length>1));}catch(e){showErr(e.name==='SyntaxError'?'الرد مجاش بالشكل المطلوب. جرب تاني.':e.message);}};}
 V.sheet=()=>{app.innerHTML=hint('حل الشيتات','٣ خطوات: الحالة، الشيت الفاضي، وأنا أرجعلك نفس الشيت متملي وجاهز PDF.')+`
 <div class="steps"><div class="step"><div class="sn1">1</div><div class="sb"><h3>الحالة</h3><p>اكتب الحالة أو ارفع صورة/PDF ليها</p>
- <textarea id="c" rows="4" placeholder="اكتب الحالة هنا..."></textarea>${uploader('f1','ارفع ملف الحالة')}</div></div>
+ <textarea id="c" rows="4" placeholder="اكتب الحالة هنا..."></textarea>${uploader('f1','ارفع ملف الحالة')}<button type="button" class="chip camb" data-cam="f1">📷 صوّر الحالة بالكاميرا</button></div></div>
 <div class="step"><div class="sn1">2</div><div class="sb"><h3>الشيت الفاضي</h3><p>ارفع الشيت زي ما هو، هرجعه بنفس الأقسام والجداول وإجاباتك جواه</p>
- <textarea id="s" rows="3" placeholder="أو اكتب أسئلة الشيت هنا..."></textarea>${uploader('f2','ارفع الشيت')}</div></div>
-<div class="step"><div class="sn1">3</div><div class="sb"><h3>حل</h3><button class="go" id="go">حل الشيت وطلّعه PDF</button><p class="sm">لو الملفات كبيرة اكتب أرقام الصفحات في الخانة فوق الزرار. الرد غالبا بياخد من 30 ثانية لدقيقتين، ولو عدّى دقيقتين هوقفه وأخليك تعيد.</p></div></div></div>`+outBlock();bindUp();bindOut();boxify();
+ <textarea id="s" rows="3" placeholder="أو اكتب أسئلة الشيت هنا..."></textarea>${uploader('f2','ارفع الشيت')}<button type="button" class="chip camb" data-cam="f2">📷 صوّر الشيت بالكاميرا</button></div></div>
+<div class="step"><div class="sn1">3</div><div class="sb"><h3>حل</h3><label>ترتيب الحل</label><select id="mode"><option value="adpie" selected>خطوات التمريض (تقييم، تشخيص، تخطيط، تنفيذ، تقويم)</option><option value="same">نفس ترتيب الشيت بالظبط</option></select><button class="go" id="go">حل الشيت وطلّعه PDF</button><p class="sm">لو الملفات كبيرة اكتب أرقام الصفحات في الخانة فوق الزرار. الرد غالبا بياخد من 30 ثانية لدقيقتين، ولو عدّى دقيقتين هوقفه وأخليك تعيد.</p></div></div></div>`+recentBlock()+outBlock();bindUp();bindOut();boxify();bindCam();bindRecent();
  $('#go').onclick=async()=>{const cs=$('#c').value,sh=$('#s').value;showErr('');
   if(!files.f1.length&&!cs.trim())return showErr('ضيف الحالة (نص أو ملف).');if(!files.f2.length&&!sh.trim())return showErr('ضيف الشيت (نص أو ملف).');
-  const p=`المطلوب: حل الشيت التمريضي بناء على حالة المريض.\n\nالحالة (نص): ${cs||'(في الملفات المرفقة، أول الملفات هي الحالة)'}\n\nالشيت (نص): ${sh||'(في الملفات المرفقة، آخر الملفات هي الشيت)'}\n\nالتعليمات: أعد إنتاج الشيت بنفس هيكله وترتيب أقسامه وعناوينه وأعمدة جداوله وبنفس لغته (لو الشيت إنجليزي اكتب الإجابات بالإنجليزي، ولو عربي اكتب بالعربي) واملا كل قسم وكل خانة في الشيت من غير ما تسيب حاجة فاضية، بأسلوب تعليمي وتفكير إكلينيكي مبني على الحالة ونوع المرض (أسباب، علامات، تحاليل، أدوية ودواعيها، رعاية تمريضية وسببها). المعلومات اللي في الحالة اكتبها زي ما هي، واللي مش مذكورة وبتتوقع من المرض اكتبها بعبارة قصيرة وحط جنبها "(متوقع حسب المرض)". متخترعش أرقام أو قيم تحاليل مش في الحالة، واكتب "-" بس لو الخانة مش منطقية للحالة. خانات اسم الطالب والمشرف والسكشن والجروب سيبها فاضية. اكتب القيم اللي ملاتها بين ** ** عشان تطلع بولد، وخلي كل خانة مختصرة ومباشرة. لو خانة فيها عناصر فرعية اكتبها سطر لكل عنصر بالشكل "- Temp: **36.9**". رجّع JSON فقط بالشكل: {"title":"عنوان الشيت","subtitle":"عنوان فرعي","sections":[{"type":"fields","blank":true,"fields":[{"label":"Student Name:","value":""}]},{"heading":"عنوان القسم","type":"fields","fields":[{"label":"Patient Name:","value":"**القيمة**"}]},{"type":"box","text":"Diagnosis: **...**"},{"heading":"عنوان القسم","type":"table","columns":["عمود1","عمود2"],"rows":[["","خلية"]]},{"heading":"عنوان القسم","type":"box","text":"**عنوان فرعي**\n- بند: -"}]}`;
+  const p0=`المطلوب: حل الشيت التمريضي بناء على حالة المريض.\n\nالحالة (نص): ${cs||'(في الملفات المرفقة، أول الملفات هي الحالة)'}\n\nالشيت (نص): ${sh||'(في الملفات المرفقة، آخر الملفات هي الشيت)'}\n\nالتعليمات: أعد إنتاج الشيت بنفس هيكله وترتيب أقسامه وعناوينه وأعمدة جداوله وبنفس لغته (لو الشيت إنجليزي اكتب الإجابات بالإنجليزي، ولو عربي اكتب بالعربي) واملا كل قسم وكل خانة في الشيت من غير ما تسيب حاجة فاضية، بأسلوب تعليمي وتفكير إكلينيكي مبني على الحالة ونوع المرض (أسباب، علامات، تحاليل، أدوية ودواعيها، رعاية تمريضية وسببها). المعلومات اللي في الحالة اكتبها زي ما هي، واللي مش مذكورة وبتتوقع من المرض اكتبها بعبارة قصيرة وحط جنبها "(متوقع حسب المرض)". متخترعش أرقام أو قيم تحاليل مش في الحالة، واكتب "-" بس لو الخانة مش منطقية للحالة. خانات اسم الطالب والمشرف والسكشن والجروب سيبها فاضية. اكتب القيم اللي ملاتها بين ** ** عشان تطلع بولد، وخلي كل خانة مختصرة ومباشرة. لو خانة فيها عناصر فرعية اكتبها سطر لكل عنصر بالشكل "- Temp: **36.9**". رجّع JSON فقط بالشكل: {"title":"عنوان الشيت","subtitle":"عنوان فرعي","sections":[{"type":"fields","blank":true,"fields":[{"label":"Student Name:","value":""}]},{"heading":"عنوان القسم","type":"fields","fields":[{"label":"Patient Name:","value":"**القيمة**"}]},{"type":"box","text":"Diagnosis: **...**"},{"heading":"عنوان القسم","type":"table","columns":["عمود1","عمود2"],"rows":[["","خلية"]]},{"heading":"عنوان القسم","type":"box","text":"**عنوان فرعي**\n- بند: -"}]}`;
+  const p=p0+($('#mode').value==='adpie'?ADP:'');
   const go=async()=>{showErr('');busy(true,'بجهز الشيت...');let n=0;
    try{const ck=ckey('sh',p,[...files.f1,...files.f2]);let t=cget(ck);if(t)toast('الشيت ده اتحل قبل كده، ده من الذاكرة (من غير طلب جديد).');else{t=await ask(BASE+' بتحل شيتات التمريض (تقييم، تشخيصات تمريضية NANDA، أهداف، تدخلات، تقييم) بدقة، وبترجع JSON فقط.',parts(p,[...files.f1,...files.f2]),true,x=>{n=x.length;chunkPct(n,5000);});cset(ck,t);}
     let j;try{j=JSON.parse(t.replace(/^\s*```(?:json)?|```\s*$/g,'').trim());}catch(e){j=null;}
     if(!j||!Array.isArray(j.sections)){showOut('حل الشيت',t);addXP(10,'gen');return;}
     const md=sheetMD(j);last={md,title:j.title||'حل الشيت'};$('#pgst').textContent='@page{size:A4;margin:16mm 14mm 18mm;@bottom-left{content:"'+String((j.title||'')+(j.subtitle?' — '+j.subtitle:'')).replace(/["\\\n]/g,' ')+'";font:10px sans-serif;color:#7a88a3}@bottom-right{content:"Page "counter(page)" / "counter(pages);font:10px sans-serif;color:#7a88a3}}';$('#outTitle').textContent=last.title;$('#outBody').innerHTML=sheetHTML(j);$('#out').hidden=false;$('#out').scrollIntoView({behavior:'smooth'});
-    const h=ls.get('zh',[]);h.unshift({t:last.title,m:md,d:Date.now()});ls.set('zh',h.slice(0,30));addXP(10,'gen');toast('الشيت جاهز. اضغط PDF للتحميل');
+    const h=ls.get('zh',[]);h.unshift({t:last.title,m:md,d:Date.now(),j:j});h.forEach((x,k)=>{if(k>=12)delete x.j;});ls.set('zh',h.slice(0,30));addXP(10,'gen');caseTools();toast('الشيت جاهز. اضغط PDF للتحميل');
    }catch(e){showErr(e.message,go);}finally{busy(false);}};
   go();};};
 // 2 summary
@@ -377,7 +389,7 @@ V.quiz=()=>{app.innerHTML=hint('اختبرني','أسئلة اختيار من م
    quiz((Array.isArray(j)?j:j.questions||[]).filter(x=>x&&x.o&&x.o.length>1));}catch(e){showErr(e.name==='SyntaxError'?'الرد مجاش بالشكل المطلوب. جرب تاني.':e.message);}};};
 function quiz(qs){let i=0,sc=0;const el=$('#qz');if(!qs.length)return showErr('مفيش أسئلة رجعت. جرب بملف أوضح.');
   const draw=()=>{if(i>=qs.length){const s=stats();s.quiz++;s.best=Math.max(s.best,Math.round(sc/qs.length*100));ls.set('zs',s);addXP(sc*5);
-    el.innerHTML=`<div class="card fin"><div class="big">${sc}/${qs.length}</div><p>${sc/qs.length>=.8?'ممتاز يا دكتور':sc/qs.length>=.5?'كويس، راجع الغلط':'محتاج مراجعة تاني'}</p><button class="go" id="again">اختبار جديد</button></div>`;$('#again').onclick=()=>go('quiz');return;}
+    el.innerHTML=`<div class="card fin"><div class="big">${sc}/${qs.length}</div><p>${sc/qs.length>=.8?'ممتاز يا دكتور':sc/qs.length>=.5?'كويس، راجع الغلط':'محتاج مراجعة تاني'}</p><button class="go" id="again">اختبار جديد</button></div>`;$('#again').onclick=()=>{if($('#cq'))$('#cq').click();else go('quiz');};return;}
    const q=qs[i];el.innerHTML=`<div class="prog"><i style="width:${i/qs.length*100}%"></i></div><div class="card"><p class="cnt">سؤال ${i+1} من ${qs.length}</p><h3 dir="auto">${esc(q.q)}</h3>${q.o.map((o,k)=>`<button class="opt" data-k="${k}" dir="auto">${esc(o)}</button>`).join('')}<div id="ex"></div></div>`;
    $$('.opt').forEach(b=>b.onclick=()=>{const k=+b.dataset.k,ok=k===+q.c;$$('.opt').forEach(x=>{x.disabled=true;if(+x.dataset.k===+q.c)x.classList.add('ok');});if(!ok)b.classList.add('no');else sc++;
      $('#ex').innerHTML=`<div class="fb ${ok?'g':'r'}">${ok?'صح ✓':'غلط ✗'}${q.e?'<br><small>'+esc(q.e)+'</small>':''}</div><button class="go" id="nx">${i+1<qs.length?'التالي':'النتيجة'}</button>`;$('#nx').onclick=()=>{i++;draw();};});};draw();el.scrollIntoView({behavior:'smooth'});}
@@ -479,7 +491,7 @@ V.abbr=()=>{app.innerHTML=hint('اختصارات طبية',AB.length+' اختص�
 V.hist=()=>{const h=ls.get('zh',[]),s=stats();
  app.innerHTML=hint('سجلي','آخر اللي عملته (محفوظ على جهازك بس).')+`<div class="card stat2"><div><b>${s.n}</b><small>مرات استخدام AI</small></div><div><b>${s.quiz}</b><small>اختبارات</small></div><div><b>${s.best}%</b><small>أفضل نتيجة</small></div></div>`+
  (h.length?h.map((x,i)=>`<button class="hrow" data-i="${i}"><b>${esc(x.t)}</b><small>${new Date(x.d).toLocaleString('ar-EG')}</small></button>`).join('')+'<button class="chip del" id="clr">مسح السجل</button>':'<div class="card"><p class="hint">لسه مفيش حاجة هنا.</p></div>')+outBlock();bindOut();
- $$('.hrow').forEach(b=>b.onclick=()=>{const x=h[+b.dataset.i];showOut(x.t,x.m,false);});const c=$('#clr');if(c)c.onclick=()=>{ls.set('zh',[]);V.hist();};};
+ $$('.hrow').forEach(b=>b.onclick=()=>{const x=h[+b.dataset.i];if(x.j)openSaved(x);else showOut(x.t,x.m,false);});const c=$('#clr');if(c)c.onclick=()=>{ls.set('zh',[]);V.hist();};};
 go('home');
 
 ['ze'].forEach(k=>localStorage.removeItem(k));if((localStorage.zt||'').length>1)localStorage.zt='';
