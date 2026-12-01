@@ -281,4 +281,3 @@ html:not([data-theme=dark]) .warn{background:#fff7e0!important;border:0!importan
 html:not([data-theme=dark]) .tile{background:#fff!important;border:1px solid #e6edf6!important}
 html:not([data-theme=dark]) .card,html:not([data-theme=dark]) .step{background:#fff}
 html:not([data-theme=dark]) nav,html:not([data-theme=dark]) .nav,html:not([data-theme=dark]) #nav,html:not([data-theme=dark]) .bnav{background:#fff!important;border:1px solid #e3eaf4!important;box-shadow:0 14px 34px rgba(10,26,51,.16)!important}
-.camb{margin-top:10px;width:100%;justify-content:center;padding:9px 12px;font-weight:700}.rc{width:100%;margin-top:8px}#caseTools{margin-top:14px}
